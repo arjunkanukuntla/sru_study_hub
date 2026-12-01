@@ -1,18 +1,28 @@
 import { Link } from 'react-router-dom'
 import {
-  FileText, FlaskConical, Library, BarChart3, Brain, Search,
+  FileText, FlaskConical, Library, Brain, Search,
   ArrowRight, BookOpen, TrendingUp, Upload, Star
 } from 'lucide-react'
+import { BRANCHES } from '@/data/catalog'
 import { useAppStore } from '@/lib/store'
+import { PaperCard } from '@/components/papers/PaperCard'
 
 const CATEGORY_CARDS = [
+  {
+    title: 'Subjects',
+    desc: 'Pick your branch & subject to open papers and resources.',
+    to: '/subjects',
+    icon: BookOpen,
+    color: 'var(--color-primary-600)',
+    bg: 'var(--color-primary-50)',
+  },
   {
     title: 'Previous Papers',
     desc: 'Mid-term, end-term and previous-year question papers.',
     to: '/papers',
     icon: FileText,
-    color: 'var(--color-primary-600)',
-    bg: 'var(--color-primary-50)',
+    color: '#2563eb',
+    bg: '#eff6ff',
   },
   {
     title: 'Lab Resources',
@@ -51,10 +61,22 @@ const CATEGORY_CARDS = [
 export default function HomePage() {
   const { subjects, papers, resources } = useAppStore()
 
+  // Subjects that already have papers or resources for instant 1-tap access
+  const activeSubjects = subjects
+    .map(s => {
+      const sName = s.name.toLowerCase()
+      const paperCount = papers.filter(p => p.subject_id === s.id || p.subject_name.toLowerCase() === sName).length
+      const resCount = resources.filter(r => r.subject_id === s.id || r.subject_name.toLowerCase() === sName).length
+      return { subject: s, paperCount, resCount }
+    })
+    .filter(item => item.paperCount > 0 || item.resCount > 0)
+    .sort((a, b) => (b.paperCount * 10 + b.resCount) - (a.paperCount * 10 + a.resCount))
+    .slice(0, 6)
+
   const STATS = [
-    { value: String(subjects.length),  label: 'Subjects',  icon: BookOpen },
-    { value: String(papers.length),    label: 'Papers',    icon: FileText },
-    { value: String(resources.length), label: 'Resources', icon: Library },
+    { value: String(subjects.length),  label: 'Subjects',  icon: BookOpen, to: '/subjects' },
+    { value: String(papers.length),    label: 'Papers',    icon: FileText, to: '/papers' },
+    { value: String(resources.length), label: 'Resources', icon: Library,  to: '/resources' },
   ]
 
   return (
@@ -63,8 +85,8 @@ export default function HomePage() {
       <section style={{
         background: 'linear-gradient(135deg, var(--color-primary-900) 0%, var(--color-primary-700) 60%, var(--color-primary-600) 100%)',
         borderRadius: 'var(--radius-xl)',
-        padding: 'clamp(2rem, 6vw, 3.5rem) clamp(1.25rem, 5vw, 3rem)',
-        marginBottom: '2rem',
+        padding: 'clamp(1.35rem, 4vw, 2.5rem) clamp(1.125rem, 4vw, 2.5rem)',
+        marginBottom: '1.25rem',
         position: 'relative',
         overflow: 'hidden',
       }}>
@@ -84,102 +106,166 @@ export default function HomePage() {
           pointerEvents: 'none',
         }} />
 
-        <div className="badge badge-amber" style={{ marginBottom: '1rem' }}>
+        <div className="badge badge-amber" style={{ marginBottom: '0.75rem' }}>
           <Star size={10} /> SR University Academic Resource Hub
         </div>
 
         <h1 style={{
-          fontSize: 'clamp(1.75rem, 5vw, 2.75rem)',
+          fontSize: 'clamp(1.6rem, 5vw, 2.5rem)',
           fontWeight: 900,
           color: '#fff',
           lineHeight: 1.15,
-          marginBottom: '0.875rem',
+          marginBottom: '0.625rem',
           letterSpacing: '-0.03em',
         }}>
           SRU Study Hub
         </h1>
 
         <p style={{
-          fontSize: 'clamp(0.9rem, 2.5vw, 1.1rem)',
-          color: 'rgba(255,255,255,0.8)',
+          fontSize: 'clamp(0.875rem, 2.5vw, 1.05rem)',
+          color: 'rgba(255,255,255,0.85)',
           maxWidth: 540,
-          lineHeight: 1.7,
-          marginBottom: '1.75rem',
+          lineHeight: 1.6,
+          marginBottom: '1.25rem',
         }}>
-          Previous papers, syllabi, lab materials, important topics and exam insights —
-          organized specifically for <strong style={{ color: '#fff' }}>SR University</strong> students.
+          Previous papers, syllabi, lab materials and exam prep —
+          organized for <strong style={{ color: '#fff' }}>SR University</strong> students.
         </p>
 
-        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-          <Link to="/subjects" className="btn btn-lg" style={{
+        <div style={{ display: 'flex', gap: '0.625rem', flexWrap: 'wrap' }}>
+          <Link to="/subjects" className="btn" style={{
             background: '#fff',
             color: 'var(--color-primary-800)',
             borderColor: '#fff',
+            padding: '0.65rem 1.15rem',
           }}>
-            <BookOpen size={18} />
+            <BookOpen size={16} />
             Find My Subject
           </Link>
-          <Link to="/papers" className="btn btn-lg" style={{
-            background: 'rgba(255,255,255,0.12)',
+          <Link to="/papers" className="btn" style={{
+            background: 'rgba(255,255,255,0.14)',
             color: '#fff',
-            borderColor: 'rgba(255,255,255,0.25)',
+            borderColor: 'rgba(255,255,255,0.28)',
+            padding: '0.65rem 1.15rem',
           }}>
-            <FileText size={18} />
+            <FileText size={16} />
             Browse Papers
           </Link>
         </div>
       </section>
 
+      {/* 1-tap Branch quick picker (mobile-first shortcut) */}
+      <div className="card" style={{ padding: '0.875rem 1rem', marginBottom: '1.25rem' }}>
+        <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-subtle)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.5rem' }}>
+          Jump to your branch
+        </div>
+        <div className="filter-bar">
+          {BRANCHES.map(b => (
+            <Link key={b.id} to={`/subjects?branch=${b.id}`} className="chip" style={{ textDecoration: 'none' }}>
+              {b.code}
+            </Link>
+          ))}
+        </div>
+      </div>
+
       {/* Stats */}
-      <div className="grid-stats" style={{ marginBottom: '2rem' }}>
-        {STATS.map(({ value, label, icon: Icon }) => (
-          <div key={label} className="stat-card">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-              <Icon size={16} style={{ color: 'var(--color-primary-500)' }} />
+      <div className="grid-stats" style={{ marginBottom: '1.5rem' }}>
+        {STATS.map(({ value, label, icon: Icon, to }) => (
+          <Link key={label} to={to} className="stat-card card-hover" style={{ textDecoration: 'none', padding: '1rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <Icon size={15} style={{ color: 'var(--color-primary-500)' }} />
               <span className="stat-label">{label}</span>
             </div>
-            <div className="stat-value">{value}</div>
-          </div>
+            <div className="stat-value" style={{ fontSize: '1.65rem' }}>{value}</div>
+          </Link>
         ))}
       </div>
 
+      {/* Subjects with papers (instant 1-tap access) */}
+      {activeSubjects.length > 0 && (
+        <div style={{ marginBottom: '1.75rem' }}>
+          <div className="section-header" style={{ marginBottom: '0.875rem' }}>
+            <h2 className="section-title">Popular Subjects</h2>
+            <Link to="/subjects" className="btn btn-ghost btn-sm" style={{ color: 'var(--color-primary-600)' }}>
+              All subjects <ArrowRight size={13} />
+            </Link>
+          </div>
+          <div className="grid-subjects">
+            {activeSubjects.map(({ subject, paperCount, resCount }) => {
+              const branch = BRANCHES.find(b => b.id === subject.branch_id)
+              return (
+                <Link
+                  key={subject.id}
+                  to={`/subjects/${subject.id}`}
+                  className="card card-hover"
+                  style={{ padding: '1rem', textDecoration: 'none', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                    <span className="badge badge-neutral">{subject.code}</span>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{branch?.code}</span>
+                  </div>
+                  <div style={{ fontWeight: 700, fontSize: '0.9375rem', lineHeight: 1.3 }}>{subject.name}</div>
+                  <div style={{ display: 'flex', gap: '0.375rem', flexWrap: 'wrap', marginTop: 'auto' }}>
+                    {paperCount > 0 && <span className="badge badge-green">{paperCount} Paper{paperCount !== 1 ? 's' : ''}</span>}
+                    {resCount > 0 && <span className="badge badge-blue">{resCount} Resource{resCount !== 1 ? 's' : ''}</span>}
+                  </div>
+                </Link>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Quick access — Recent papers */}
+      {papers.length > 0 && (
+        <div style={{ marginBottom: '1.75rem' }}>
+          <div className="section-header" style={{ marginBottom: '0.875rem' }}>
+            <h2 className="section-title">Recent Papers</h2>
+            <Link to="/papers" className="btn btn-ghost btn-sm" style={{ color: 'var(--color-primary-600)' }}>
+              View all <ArrowRight size={13} />
+            </Link>
+          </div>
+
+          <div className="grid-papers">
+            {papers.slice(0, 6).map((paper) => (
+              <PaperCard key={paper.id} paper={paper} />
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Category cards */}
-      <div className="section-header">
-        <h2 className="section-title">What are you looking for?</h2>
+      <div className="section-header" style={{ marginBottom: '0.875rem' }}>
+        <h2 className="section-title">Explore All Sections</h2>
       </div>
 
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
-        gap: '1rem',
-        marginBottom: '2rem',
-      }}>
+      <div className="grid-subjects" style={{ marginBottom: '1.75rem' }}>
         {CATEGORY_CARDS.map(({ title, desc, to, icon: Icon, color, bg }) => (
           <Link
             key={to}
             to={to}
             className="card card-hover"
             style={{
-              padding: '1.25rem',
+              padding: '1.125rem',
               display: 'flex',
               flexDirection: 'column',
-              gap: '0.75rem',
+              gap: '0.625rem',
               textDecoration: 'none',
               position: 'relative',
               overflow: 'hidden',
             }}
           >
             <div style={{
-              width: 44, height: 44,
+              width: 40, height: 40,
               background: bg,
               borderRadius: 'var(--radius-md)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               color,
             }}>
-              <Icon size={22} />
+              <Icon size={20} />
             </div>
             <div>
-              <div style={{ fontWeight: 700, fontSize: '0.9375rem', color: 'var(--text-primary)', marginBottom: '0.25rem' }}>
+              <div style={{ fontWeight: 700, fontSize: '0.9375rem', color: 'var(--text-primary)', marginBottom: '0.2rem' }}>
                 {title}
               </div>
               <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
@@ -188,40 +274,6 @@ export default function HomePage() {
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', color, fontSize: '0.8125rem', fontWeight: 600 }}>
               Explore <ArrowRight size={13} />
-            </div>
-          </Link>
-        ))}
-      </div>
-
-      {/* Quick access — Recent papers */}
-      <div className="section-header">
-        <h2 className="section-title">Recent Papers</h2>
-        <Link to="/papers" className="btn btn-ghost btn-sm" style={{ color: 'var(--color-primary-600)' }}>
-          View all <ArrowRight size={13} />
-        </Link>
-      </div>
-
-      <div className="grid-papers" style={{ marginBottom: '2rem' }}>
-        {papers.slice(0, 3).map((paper) => (
-          <Link
-            key={paper.id}
-            to={`/papers/${paper.id}`}
-            className="card card-hover"
-            style={{ padding: '1.125rem', textDecoration: 'none', display: 'flex', flexDirection: 'column', gap: '0.625rem' }}
-          >
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.5rem' }}>
-              <div style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--text-primary)', lineHeight: 1.3 }}>
-                {paper.subject_name}
-              </div>
-              <div style={{ display: 'flex', gap: '0.25rem', flexShrink: 0 }}>
-                <span className="badge badge-blue">{paper.exam_label}</span>
-              </div>
-            </div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-              {paper.academic_year} · {paper.branch_code} · Sem {paper.semester_number}
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
-              <span className="btn btn-secondary btn-sm">View Paper</span>
             </div>
           </Link>
         ))}

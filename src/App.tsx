@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Analytics } from '@vercel/analytics/react'
+import { SpeedInsights } from '@vercel/speed-insights/react'
 import { BookOpen } from 'lucide-react'
 import { RootLayout } from '@/components/layout/RootLayout'
 import { getAnonId } from '@/lib/anonId'
@@ -96,7 +97,7 @@ export default function App() {
             )}
 
             {/* Public Routes (within main layout) */}
-            <Route element={<RootLayout />}>
+            <Route element={<RootLayout announcement={settings?.announcement} />}>
               <Route path="/"             element={<HomePage />} />
               <Route path="/subjects"     element={<SubjectsPage />} />
               <Route path="/subjects/:id" element={<SubjectDetailPage />} />
@@ -117,6 +118,7 @@ export default function App() {
           </Routes>
         </Suspense>
         <Analytics />
+        <SpeedInsights />
       </BrowserRouter>
     </QueryClientProvider>
   )

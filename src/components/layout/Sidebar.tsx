@@ -1,7 +1,7 @@
-import { NavLink, useLocation } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import {
   Home, BookOpen, FileText, FlaskConical, Library,
-  BarChart3, Brain, Search, Upload, Star, Settings, ShieldCheck,
+  Brain, Search, Upload, Star,
   GraduationCap, X
 } from 'lucide-react'
 
@@ -36,7 +36,7 @@ export function Sidebar({ onClose }: SidebarProps) {
         alignItems: 'center',
         justifyContent: 'space-between',
       }}>
-        <NavLink to="/" style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', textDecoration: 'none' }}>
+        <NavLink to="/" onClick={onClose} style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', textDecoration: 'none' }}>
           <div style={{
             width: 36, height: 36,
             background: 'linear-gradient(135deg, var(--color-primary-600), var(--color-primary-800))',
@@ -52,8 +52,8 @@ export function Sidebar({ onClose }: SidebarProps) {
           </div>
         </NavLink>
         {onClose && (
-          <button className="btn btn-ghost btn-icon" onClick={onClose} style={{ padding: '0.25rem' }}>
-            <X size={16} />
+          <button className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Close menu" style={{ padding: '0.375rem' }}>
+            <X size={18} />
           </button>
         )}
       </div>
@@ -68,6 +68,7 @@ export function Sidebar({ onClose }: SidebarProps) {
             key={to}
             to={to}
             end={to === '/'}
+            onClick={onClose}
             className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
           >
             <Icon size={16} className="nav-item-icon" />
@@ -83,6 +84,7 @@ export function Sidebar({ onClose }: SidebarProps) {
           <NavLink
             key={to}
             to={to}
+            onClick={onClose}
             className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
           >
             <Icon size={16} className="nav-item-icon" />
@@ -97,8 +99,8 @@ export function Sidebar({ onClose }: SidebarProps) {
           SRU Study Hub v1.0<br />
           <span style={{ color: 'var(--color-primary-500)' }}>SR University Academic Resource</span><br />
           <span style={{ display: 'flex', gap: '0.75rem', marginTop: '0.25rem', flexWrap: 'wrap' }}>
-            <a href="/terms"   style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>Terms</a>
-            <a href="/privacy" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>Privacy</a>
+            <Link to="/terms" onClick={onClose} style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>Terms</Link>
+            <Link to="/privacy" onClick={onClose} style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>Privacy</Link>
           </span>
         </div>
       </div>

@@ -23,18 +23,25 @@ export default function ReportButton({ paperId, resourceId, label }: Props) {
   const [open, setOpen]       = useState(false)
   const [reason, setReason]   = useState('')
   const [message, setMessage] = useState('')
+  const [errorMsg, setErrorMsg] = useState('')
   const [state, setState]     = useState<'idle' | 'loading' | 'success' | 'error' | 'already'>('idle')
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!reason) return
     setState('loading')
+    setErrorMsg('')
     const result = await submitReport({
       paperId, resourceId, reason, message: message.trim() || undefined,
       anonId: getAnonId(),
     })
     if (result.alreadyReported) { setState('already'); return }
-    setState(result.ok ? 'success' : 'error')
+    if (!result.ok) {
+      setErrorMsg(result.error || 'Something went wrong. Please try again.')
+      setState('error')
+      return
+    }
+    setState('success')
   }
 
   const handleClose = () => {
@@ -45,7 +52,8 @@ export default function ReportButton({ paperId, resourceId, label }: Props) {
   return (
     <>
       <button
-        onClick={() => setOpen(true)}
+        type="button"
+        onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen(true) }}
         title={label || 'Report this file'}
         style={{
           display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
@@ -118,7 +126,7 @@ export default function ReportButton({ paperId, resourceId, label }: Props) {
             {state === 'error' && (
               <div style={{ marginBottom: '1rem' }}>
                 <div className="alert alert-error" style={{ fontSize: '0.8375rem' }}>
-                  Something went wrong. Please try again.
+                  {errorMsg || 'Something went wrong. Please try again.'}
                 </div>
               </div>
             )}

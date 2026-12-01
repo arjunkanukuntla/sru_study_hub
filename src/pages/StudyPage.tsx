@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Brain, Clock, CheckCircle, Circle, BookOpen, Calendar, Zap, FileText } from 'lucide-react'
 import { BRANCHES, getFrequencyLabel, getFrequencyEmoji } from '@/data/catalog'
 import { useAppStore } from '@/lib/store'
@@ -42,7 +43,11 @@ function generatePlan(subjectId: string, hours: number, topics: any[], units: an
 
 export default function StudyPage() {
   const { subjects, topics: allTopics, units: allUnits } = useAppStore()
-  const [selectedSubject, setSelectedSubject] = useState(subjects[0]?.id || '')
+  const [searchParams] = useSearchParams()
+  const initialSubject = searchParams.get('subject')
+  const [selectedSubject, setSelectedSubject] = useState(
+    () => (initialSubject && subjects.some(s => s.id === initialSubject) ? initialSubject : subjects[0]?.id || '')
+  )
   const [selectedTime, setSelectedTime] = useState('6')
   const [checklist, setChecklist] = useState<ChecklistItem[] | null>(null)
   const [generatedFor, setGeneratedFor] = useState<{ subjectId: string; hours: number } | null>(null)

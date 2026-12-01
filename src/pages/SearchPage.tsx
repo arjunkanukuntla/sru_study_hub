@@ -55,9 +55,22 @@ export default function SearchPage() {
   const [results, setResults] = useState<SearchResult>(() => localSearch(initialQ))
   const inputRef = useRef<HTMLInputElement>(null)
 
-  // Focus input on mount
+  // Sync with URL ?q= updates (e.g. from Topbar) without stealing focus if user is typing there
   useEffect(() => {
-    inputRef.current?.focus()
+    const urlQ = searchParams.get('q') || ''
+    if (urlQ !== displayQuery) {
+      setQuery(urlQ)
+      setDisplayQuery(urlQ)
+      setResults(localSearch(urlQ))
+    }
+  }, [searchParams, displayQuery])
+
+  // Focus input on mount only if no query came from topbar
+  useEffect(() => {
+    if (!initialQ) {
+      inputRef.current?.focus()
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Debounced search — 300ms delay, no API needed for local search
@@ -209,7 +222,7 @@ export default function SearchPage() {
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
                 {results.resources.map(r => (
-                  <div key={r.id} className="card" style={{ padding: '0.875rem 1.125rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                  <div key={r.id} className="card" style={{ padding: '0.875rem 1.125rem', display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
                     <div style={{ width: 32, height: 32, borderRadius: 'var(--radius-md)', background: 'var(--color-primary-50)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                       {r.type === 'syllabus' ? (
                         <BookOpen size={16} style={{ color: 'var(--color-primary-600)' }} />
@@ -221,10 +234,15 @@ export default function SearchPage() {
                         <Library size={16} style={{ color: '#d97706' }} />
                       )}
                     </div>
-                    <div style={{ flex: 1 }}>
+                    <div style={{ flex: 1, minWidth: 160 }}>
                       <div style={{ fontWeight: 600, fontSize: '0.875rem' }}>{r.title}</div>
                       <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{r.subject_name} · {r.type.replace('_', ' ')}</div>
                     </div>
+                    {r.file_url && (
+                      <a href={r.file_url} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
+                        View
+                      </a>
+                    )}
                   </div>
                 ))}
               </div>

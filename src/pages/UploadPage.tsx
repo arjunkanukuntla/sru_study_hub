@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Upload, CheckCircle, AlertCircle, Loader, X, Files, ChevronUp, ChevronDown, FileText, Layers } from 'lucide-react'
 import {
   validateFile, validateContentSafety, sha256, checkUploadRateLimit, incrementUploadCount,
@@ -42,9 +43,10 @@ const makeSteps = (): UploadStep[] => [
 
 export default function UploadPage() {
   const { subjects, papers, resources, addPaper, addResource, findOrCreateSubject } = useAppStore()
-  const [materialType, setMaterialType] = useState('paper')
-  const [branch, setBranch]             = useState('')
-  const [subject, setSubject]           = useState('')
+  const [searchParams] = useSearchParams()
+  const [materialType, setMaterialType] = useState(() => searchParams.get('type') || 'paper')
+  const [branch, setBranch]             = useState(() => searchParams.get('branch') || '')
+  const [subject, setSubject]           = useState(() => searchParams.get('subject') || '')
   const [examType, setExamType]         = useState('midterm')
   const [academicYear, setAcademicYear] = useState('2025-26')
   const [description, setDescription]  = useState('')
@@ -334,8 +336,8 @@ export default function UploadPage() {
           <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
             <button className="btn btn-primary" onClick={handleReset}>Upload More</button>
             {materialType === 'paper' || materialType === 'lab_paper'
-              ? <a href="/papers" className="btn btn-secondary">View Papers</a>
-              : <a href="/resources" className="btn btn-secondary">View Resources</a>}
+              ? <Link to="/papers" className="btn btn-secondary">View Papers</Link>
+              : <Link to="/resources" className="btn btn-secondary">View Resources</Link>}
           </div>
         </div>
       </div>
@@ -409,7 +411,7 @@ export default function UploadPage() {
                 </select>
               </div>
             )}
-            <div className="form-group" style={{ gridColumn: 'span 2' }}>
+            <div className="form-group" style={{ gridColumn: '1 / -1' }}>
               <label className="label" htmlFor="up-desc">Description (optional)</label>
               <textarea id="up-desc" className="input" value={description} onChange={e => setDescription(e.target.value)}
                 rows={2} placeholder="Any additional notes about this material…" style={{ resize: 'vertical' }} />
@@ -612,9 +614,9 @@ export default function UploadPage() {
 
         <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textAlign: 'center', lineHeight: 1.5, margin: '0' }}>
           By uploading you confirm this is for educational use and agree to our{' '}
-          <a href="/terms" style={{ color: 'var(--color-primary-600)', textDecoration: 'underline' }}>Terms of Use</a>
+          <Link to="/terms" style={{ color: 'var(--color-primary-600)', textDecoration: 'underline' }}>Terms of Use</Link>
           {' '}and{' '}
-          <a href="/privacy" style={{ color: 'var(--color-primary-600)', textDecoration: 'underline' }}>Privacy Policy</a>.
+          <Link to="/privacy" style={{ color: 'var(--color-primary-600)', textDecoration: 'underline' }}>Privacy Policy</Link>.
         </p>
 
         <button type="submit" className="btn btn-primary btn-lg"

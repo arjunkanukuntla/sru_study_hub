@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { Library, Upload, BookOpen, FlaskConical, FileText } from 'lucide-react'
 import { BRANCHES, ACADEMIC_YEARS, RESOURCE_TYPES } from '@/data/catalog'
 import { useAppStore } from '@/lib/store'
+import ReportButton from '@/components/ReportButton'
+import { FavoriteButton } from '@/pages/MyStudyPage'
 
 const TYPE_TABS = [
   { value: '', label: 'All' },
@@ -110,7 +112,9 @@ export default function ResourcesPage() {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', gap: '0.5rem', flexShrink: 0 }}>
+              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexShrink: 0 }}>
+                <FavoriteButton type="resource" id={res.id} />
+                <ReportButton resourceId={res.id} />
                 {res.file_url ? (
                   <>
                     <a href={res.file_url} target="_blank" rel="noreferrer" className="btn btn-primary btn-sm">View</a>

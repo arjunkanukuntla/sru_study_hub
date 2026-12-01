@@ -3,16 +3,15 @@
 -- Run this in Supabase SQL Editor after main schema is applied.
 -- ============================================================
 
--- 1. Reports table
+-- 1. Reports table (matches 01_schema.sql: item_type, item_id, reason, resolved, created_at)
 CREATE TABLE IF NOT EXISTS reports (
-  id           uuid primary key default gen_random_uuid(),
-  paper_id     text,
-  resource_id  text,
-  reason       text not null,
-  message      text,
-  anon_id      text,
-  reported_at  timestamptz default now(),
-  status       text default 'open'   -- open | reviewed | dismissed
+  id          uuid primary key default gen_random_uuid(),
+  anon_id     text not null,
+  item_type   text not null check (item_type in ('paper','resource','question')),
+  item_id     uuid not null,
+  reason      text,
+  resolved    boolean default false,
+  created_at  timestamptz default now()
 );
 
 -- 2. Add report_count to papers and resources (if not exists)

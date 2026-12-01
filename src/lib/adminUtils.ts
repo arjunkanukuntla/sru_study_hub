@@ -43,13 +43,16 @@ export function isAdminLoggedIn(): boolean {
 
 export interface Report {
   id: string
+  item_type?: 'paper' | 'resource' | 'question'
+  item_id?: string
   paper_id?: string
   resource_id?: string
   reason: string
   message?: string
   anon_id?: string
   reported_at: string
-  status: 'open' | 'reviewed' | 'dismissed'
+  status: 'open' | 'reviewed' | 'dismissed' | 'resolved'
+  resolved?: boolean
   // joined from papers
   paper_title?: string
   paper_subject?: string
@@ -61,43 +64,48 @@ export async function submitReport(opts: {
   reason: string
   message?: string
   anonId: string
-}): Promise<{ ok: boolean; alreadyReported?: boolean }> {
-  // Check if this anon already reported this item
-  const targetField = opts.paperId ? 'paper_id' : 'resource_id'
-  const targetVal   = opts.paperId || opts.resourceId
+}): Promise<{ ok: boolean; alreadyReported?: boolean; error?: string }> {
+  const itemType = opts.paperId ? 'paper' : 'resource'
+  const targetVal = opts.paperId || opts.resourceId
+  if (!targetVal) return { ok: false, error: 'Missing item ID' }
 
+  // Check if this anon already reported this item
   const { data: existing } = await supabase
     .from('reports')
     .select('id')
-    .eq(targetField, targetVal!)
+    .eq('item_type', itemType)
+    .eq('item_id', targetVal)
     .eq('anon_id', opts.anonId)
     .maybeSingle()
 
   if (existing) return { ok: false, alreadyReported: true }
 
+  const fullReason = opts.message?.trim()
+    ? `${opts.reason} — ${opts.message.trim()}`
+    : opts.reason
+
   const { error } = await supabase.from('reports').insert({
-    paper_id:    opts.paperId    || null,
-    resource_id: opts.resourceId || null,
-    reason:      opts.reason,
-    message:     opts.message    || null,
-    anon_id:     opts.anonId,
-    status:      'open',
+    anon_id:   opts.anonId,
+    item_type: itemType,
+    item_id:   targetVal,
+    reason:    fullReason,
+    resolved:  false,
   })
 
-  if (error) { console.error('submitReport:', error.message); return { ok: false } }
+  if (error) {
+    console.error('submitReport:', error.message)
+    return { ok: false, error: error.message }
+  }
 
   // Increment report_count on the paper/resource
-  if (opts.paperId) {
-    try {
-      const { error: rpcErr } = await supabase.rpc('increment_paper_reports', { pid: opts.paperId })
-      if (rpcErr) throw rpcErr
-    } catch {
-      // Fallback: read then write
-      const { data } = await supabase.from('papers').select('report_count').eq('id', opts.paperId).single()
-      if (data) {
-        await supabase.from('papers').update({ report_count: (data.report_count || 0) + 1 }).eq('id', opts.paperId)
-      }
+  const table = itemType === 'paper' ? 'papers' : 'resources'
+  try {
+    const { data } = await supabase.from(table).select('report_count').eq('id', targetVal).single()
+    if (data) {
+      await supabase.from(table).update({ report_count: (data.report_count || 0) + 1 }).eq('id', targetVal)
     }
+  } catch {
+    // ignore if report_count update fails
   }
 
   return { ok: true }
@@ -107,13 +115,49 @@ export async function fetchAllReports(): Promise<Report[]> {
   const { data, error } = await supabase
     .from('reports')
     .select('*')
-    .order('reported_at', { ascending: false })
-  if (error) { console.error('fetchAllReports:', error.message); return [] }
-  return (data || []) as Report[]
+    .order('created_at', { ascending: false })
+  if (error) {
+    console.error('fetchAllReports:', error.message)
+    return []
+  }
+
+  return (data || []).map((row: any): Report => {
+    const rawReason: string = row.reason || 'Reported'
+    const sepIdx = rawReason.indexOf(' — ')
+    const parsedReason = sepIdx !== -1 ? rawReason.slice(0, sepIdx) : rawReason
+    const parsedMessage = row.message || (sepIdx !== -1 ? rawReason.slice(sepIdx + 3) : undefined)
+    const itemType = row.item_type || (row.paper_id ? 'paper' : row.resource_id ? 'resource' : 'paper')
+    const itemId = row.item_id || row.paper_id || row.resource_id
+
+    return {
+      id: row.id,
+      item_type: itemType,
+      item_id: itemId,
+      paper_id: row.paper_id || (itemType === 'paper' ? itemId : undefined),
+      resource_id: row.resource_id || (itemType === 'resource' ? itemId : undefined),
+      reason: parsedReason,
+      message: parsedMessage,
+      anon_id: row.anon_id,
+      reported_at: row.reported_at || row.created_at || new Date().toISOString(),
+      status: row.status || (row.resolved ? 'resolved' : 'open'),
+      resolved: Boolean(row.resolved),
+    }
+  })
 }
 
-export async function updateReportStatus(reportId: string, status: 'reviewed' | 'dismissed'): Promise<void> {
-  await supabase.from('reports').update({ status }).eq('id', reportId)
+export async function updateReportStatus(
+  reportId: string,
+  status: 'open' | 'reviewed' | 'dismissed' | 'resolved'
+): Promise<{ ok: boolean; error?: string }> {
+  const { error } = await supabase
+    .from('reports')
+    .update({ resolved: status !== 'open' })
+    .eq('id', reportId)
+  if (error) {
+    console.error('updateReportStatus:', error.message)
+    return { ok: false, error: error.message }
+  }
+  return { ok: true }
 }
 
 // ─── Content Management ────────────────────────────────────────────────────
@@ -163,9 +207,12 @@ export async function deleteContent(
     }
   }
 
-  // 3. Also dismiss all reports for this item
-  await supabase.from('reports').update({ status: 'dismissed' })
-    .eq(table === 'papers' ? 'paper_id' : 'resource_id', id)
+  // 3. Also resolve all reports for this item
+  await supabase
+    .from('reports')
+    .update({ resolved: true })
+    .eq('item_type', table === 'papers' ? 'paper' : 'resource')
+    .eq('item_id', id)
 
   // 4. Immediately update Zustand store state
   const store = useAppStore.getState()

@@ -1,17 +1,48 @@
 import { useParams, Link } from 'react-router-dom'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowLeft, Download, ExternalLink, Flag, Share2, FileText, Maximize2, Minimize2 } from 'lucide-react'
+import { ArrowLeft, BookOpen, Download, ExternalLink, Share2, FileText, Maximize2, Minimize2 } from 'lucide-react'
 import { EXAM_TYPES } from '@/data/catalog'
 import { formatBytes } from '@/lib/fileUtils'
 import { useAppStore } from '@/lib/store'
+import ReportButton from '@/components/ReportButton'
+import { FavoriteButton } from '@/pages/MyStudyPage'
+import { PaperCard } from '@/components/papers/PaperCard'
+
+const RECENT_KEY = 'sru_recent'
 
 export default function PaperDetailPage() {
   const { id } = useParams<{ id: string }>()
   const papers = useAppStore(state => state.papers)
   const paper = papers.find(p => p.id === id)
-  const [reported, setReported] = useState(false)
   const [isFullScreen, setIsFullScreen] = useState(false)
+  const [useCompatViewer, setUseCompatViewer] = useState(false)
+
+  // Track recently viewed papers in localStorage
+  useEffect(() => {
+    if (!paper?.id) return
+    try {
+      const existing: Array<{ type: string; id: string; viewedAt: string }> =
+        JSON.parse(localStorage.getItem(RECENT_KEY) || '[]')
+      const next = [
+        { type: 'paper', id: paper.id, viewedAt: new Date().toISOString() },
+        ...existing.filter(item => !(item.type === 'paper' && item.id === paper.id)),
+      ].slice(0, 15)
+      localStorage.setItem(RECENT_KEY, JSON.stringify(next))
+    } catch {
+      // ignore storage errors
+    }
+  }, [paper?.id])
+
+  const siblingPapers = useMemo(() => {
+    if (!paper) return []
+    return papers
+      .filter(p =>
+        p.id !== paper.id &&
+        (p.subject_id === paper.subject_id || p.subject_name.toLowerCase() === paper.subject_name.toLowerCase())
+      )
+      .slice(0, 4)
+  }, [papers, paper])
 
   const toggleFullScreen = () => {
     if (!isFullScreen) {
@@ -71,6 +102,9 @@ export default function PaperDetailPage() {
   }
 
   const isImage = paper.file_url?.startsWith('data:image/') || paper.file_url?.match(/\.(jpeg|jpg|gif|png|webp)($|\?)/i)
+  const viewerUrl = paper.file_url && useCompatViewer && !isImage
+    ? `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(paper.file_url)}`
+    : paper.file_url
 
   return (
     <div className="page-wrapper">
@@ -83,7 +117,7 @@ export default function PaperDetailPage() {
           right: 0,
           bottom: 0,
           width: '100vw',
-          height: '100vh',
+          height: '100dvh',
           zIndex: 999999,
           background: '#080c14',
           display: 'flex',
@@ -92,42 +126,42 @@ export default function PaperDetailPage() {
           {/* Top Bar */}
           <div style={{
             height: '56px',
-            padding: '0 1.25rem',
+            padding: '0 0.75rem',
             background: '#0f172a',
             borderBottom: '1px solid rgba(255,255,255,0.1)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: '1rem',
+            gap: '0.5rem',
             color: '#fff',
             flexShrink: 0,
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
-              <FileText size={18} style={{ color: 'var(--color-primary-400)', flexShrink: 0 }} />
-              <span style={{ fontWeight: 700, fontSize: '0.95rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {paper.subject_name} — {paper.exam_label} ({paper.academic_year})
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+              <FileText size={16} style={{ color: 'var(--color-primary-400)', flexShrink: 0 }} />
+              <span style={{ fontWeight: 700, fontSize: '0.875rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {paper.subject_name} — {paper.exam_label}
               </span>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
-              <a href={paper.file_url} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm" style={{ gap: '0.35rem' }}>
-                <ExternalLink size={13} /> Open Original
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', flexShrink: 0 }}>
+              <a href={paper.file_url} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm" style={{ gap: '0.25rem' }}>
+                <ExternalLink size={13} /> <span className="hide-mobile">Open Original</span>
               </a>
-              <a href={paper.file_url} download className="btn btn-secondary btn-sm" style={{ gap: '0.35rem' }}>
-                <Download size={13} /> Download
+              <a href={paper.file_url} download className="btn btn-secondary btn-sm" style={{ gap: '0.25rem' }}>
+                <Download size={13} /> <span className="hide-mobile">Download</span>
               </a>
               <button
                 className="btn btn-primary btn-sm"
-                style={{ gap: '0.35rem', marginLeft: '0.5rem' }}
+                style={{ gap: '0.25rem' }}
                 onClick={toggleFullScreen}
               >
-                <Minimize2 size={14} /> Exit Fullscreen (Esc)
+                <Minimize2 size={14} /> <span>Exit</span>
               </button>
             </div>
           </div>
 
           {/* Viewport */}
-          <div style={{ flex: 1, width: '100vw', height: 'calc(100vh - 56px)', overflow: 'hidden', background: '#000' }}>
+          <div style={{ flex: 1, width: '100vw', height: 'calc(100dvh - 56px)', overflow: 'hidden', background: '#000' }}>
             {isImage ? (
               <div style={{ width: '100%', height: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '1rem' }}>
                 <img
@@ -138,9 +172,9 @@ export default function PaperDetailPage() {
               </div>
             ) : (
               <iframe
-                src={paper.file_url}
+                src={viewerUrl}
                 title={`${paper.subject_name} Fullscreen`}
-                style={{ width: '100vw', height: '100%', border: 'none', display: 'block' }}
+                style={{ width: '100vw', height: '100%', border: 'none', display: 'block', background: '#fff' }}
               />
             )}
           </div>
@@ -148,10 +182,17 @@ export default function PaperDetailPage() {
         document.body
       )}
 
-      {/* Back */}
-      <Link to="/papers" className="btn btn-ghost btn-sm" style={{ marginBottom: '1rem', paddingLeft: 0 }}>
-        <ArrowLeft size={15} /> All Papers
-      </Link>
+      {/* Top Navigation: Back to Subject + All Papers */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.875rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <Link to={`/subjects/${paper.subject_id}`} className="btn btn-ghost btn-sm" style={{ paddingLeft: 0 }}>
+            <ArrowLeft size={15} /> {paper.subject_name}
+          </Link>
+        </div>
+        <Link to={`/papers?branch=${encodeURIComponent(paper.branch_code)}`} className="btn btn-secondary btn-sm">
+          All {paper.branch_code} Papers
+        </Link>
+      </div>
 
       <div style={{
         display: 'grid',
@@ -168,8 +209,9 @@ export default function PaperDetailPage() {
             borderBottom: '1px solid var(--border-base)',
             display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem',
             background: 'var(--bg-muted)',
+            flexWrap: 'wrap',
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0, flex: 1 }}>
               <FileText size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
               <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {paper.subject_name} — {paper.exam_label}
@@ -177,19 +219,58 @@ export default function PaperDetailPage() {
             </div>
 
             {paper.file_url && (
-              <button
-                className="btn btn-ghost btn-sm"
-                style={{ fontSize: '0.75rem', gap: '0.35rem', padding: '0.25rem 0.5rem' }}
-                onClick={toggleFullScreen}
-              >
-                <Maximize2 size={13} /> Full Screen
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', flexShrink: 0 }}>
+                {!isImage && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    style={{ fontSize: '0.72rem', padding: '0.25rem 0.5rem' }}
+                    onClick={() => setUseCompatViewer(v => !v)}
+                    title="Switch viewer if PDF appears blank on mobile"
+                  >
+                    {useCompatViewer ? 'Standard View' : 'Alt Viewer'}
+                  </button>
+                )}
+                <button
+                  className="btn btn-ghost btn-sm"
+                  style={{ fontSize: '0.75rem', gap: '0.3rem', padding: '0.25rem 0.5rem' }}
+                  onClick={toggleFullScreen}
+                >
+                  <Maximize2 size={13} /> Full Screen
+                </button>
+              </div>
             )}
           </div>
 
+          {/* Mobile PDF quick bar (mobile browsers often don't scroll inline PDFs) */}
+          {paper.file_url && !isImage && (
+            <div className="hide-desktop" style={{
+              padding: '0.625rem 0.875rem',
+              background: 'var(--color-primary-50)',
+              borderBottom: '1px solid var(--color-primary-100)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.5rem',
+              flexWrap: 'wrap',
+            }}>
+              <span style={{ fontSize: '0.75rem', color: 'var(--color-primary-800)', fontWeight: 500 }}>
+                Mobile PDF? Open directly for smooth scrolling:
+              </span>
+              <div style={{ display: 'flex', gap: '0.375rem' }}>
+                <a href={paper.file_url} target="_blank" rel="noreferrer" className="btn btn-primary btn-sm">
+                  <ExternalLink size={12} /> Open PDF
+                </a>
+                <a href={paper.file_url} download className="btn btn-secondary btn-sm">
+                  <Download size={12} /> Save
+                </a>
+              </div>
+            </div>
+          )}
+
           {paper.file_url ? (
             isImage ? (
-              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '1rem', background: 'var(--bg-base)', minHeight: 400 }}>
+              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '1rem', background: 'var(--bg-base)', minHeight: 360 }}>
                 <img
                   src={paper.file_url}
                   alt={`${paper.subject_name} ${paper.exam_label}`}
@@ -198,9 +279,10 @@ export default function PaperDetailPage() {
               </div>
             ) : (
               <iframe
-                src={paper.file_url}
+                src={viewerUrl}
                 title={`${paper.subject_name} ${paper.exam_label}`}
-                style={{ width: '100%', height: 'min(75vh, 700px)', border: 'none', display: 'block' }}
+                className="paper-pdf-iframe"
+                style={{ width: '100%', height: 'min(70vh, 700px)', border: 'none', display: 'block', background: '#fff' }}
               />
             )
           ) : (
@@ -219,10 +301,12 @@ export default function PaperDetailPage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           {/* Paper info */}
           <div className="card" style={{ padding: '1.25rem' }}>
-
-            <h1 style={{ fontSize: '1.125rem', fontWeight: 800, lineHeight: 1.3, marginBottom: '0.25rem' }}>
-              {paper.subject_name}
-            </h1>
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.5rem', marginBottom: '0.25rem' }}>
+              <h1 style={{ fontSize: '1.125rem', fontWeight: 800, lineHeight: 1.3 }}>
+                {paper.subject_name}
+              </h1>
+              <FavoriteButton type="paper" id={paper.id} />
+            </div>
             <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>
               {paper.exam_label} · {paper.academic_year}
             </p>
@@ -249,12 +333,15 @@ export default function PaperDetailPage() {
           <div className="card" style={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
             {paper.file_url ? (
               <>
-                <button className="btn btn-primary" style={{ justifyContent: 'center' }} onClick={toggleFullScreen}>
-                  <Maximize2 size={14} /> Full Screen View
-                </button>
+                <a href={paper.file_url} target="_blank" rel="noreferrer" className="btn btn-primary" style={{ justifyContent: 'center' }}>
+                  <ExternalLink size={14} /> Open Full PDF
+                </a>
                 <a href={paper.file_url} download className="btn btn-secondary" style={{ justifyContent: 'center' }}>
                   <Download size={14} /> Download
                 </a>
+                <button className="btn btn-secondary" style={{ justifyContent: 'center' }} onClick={toggleFullScreen}>
+                  <Maximize2 size={14} /> Full Screen View
+                </button>
               </>
             ) : (
               <span className="btn btn-ghost" style={{ justifyContent: 'center', opacity: 0.5, cursor: 'default' }}>
@@ -264,32 +351,42 @@ export default function PaperDetailPage() {
             <button className="btn btn-ghost" style={{ justifyContent: 'center' }} onClick={handleShare}>
               <Share2 size={14} /> Share
             </button>
-            {!reported ? (
-              <button
-                className="btn btn-ghost btn-sm"
-                style={{ justifyContent: 'center', color: 'var(--color-error-500)', fontSize: '0.8rem' }}
-                onClick={() => setReported(true)}
-              >
-                <Flag size={12} /> Report incorrect file
-              </button>
-            ) : (
-              <div className="alert alert-success" style={{ fontSize: '0.8rem', padding: '0.5rem 0.75rem' }}>
-                ✓ Report received. Thank you!
-              </div>
-            )}
+            <div style={{ display: 'flex', justifyContent: 'center', paddingTop: '0.125rem' }}>
+              <ReportButton paperId={paper.id} label="Report incorrect file" />
+            </div>
           </div>
 
           {/* Subject link */}
           <Link to={`/subjects/${paper.subject_id}`} className="btn btn-secondary" style={{ justifyContent: 'center' }}>
-            View Subject Page
+            <BookOpen size={14} /> View Subject & Resources
           </Link>
         </div>
       </div>
+
+      {/* Sibling papers for the same subject */}
+      {siblingPapers.length > 0 && (
+        <div style={{ marginTop: '1.75rem' }}>
+          <div className="section-header" style={{ marginBottom: '0.875rem' }}>
+            <h2 className="section-title">More Papers for {paper.subject_name}</h2>
+            <Link to={`/subjects/${paper.subject_id}`} className="btn btn-ghost btn-sm" style={{ color: 'var(--color-primary-600)' }}>
+              View Subject
+            </Link>
+          </div>
+          <div className="grid-papers">
+            {siblingPapers.map(p => (
+              <PaperCard key={p.id} paper={p} hideSubjectLink />
+            ))}
+          </div>
+        </div>
+      )}
 
       <style>{`
         @media (max-width: 767px) {
           .paper-detail-grid {
             grid-template-columns: 1fr !important;
+          }
+          .paper-pdf-iframe {
+            height: 55vh !important;
           }
         }
       `}</style>

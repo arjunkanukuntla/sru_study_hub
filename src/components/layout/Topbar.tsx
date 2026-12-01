@@ -1,6 +1,6 @@
-import { useNavigate } from 'react-router-dom'
-import { Search, GraduationCap, Menu } from 'lucide-react'
-import { useState, useRef } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Search, GraduationCap, Menu, Upload } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { debounce } from '@/lib/fileUtils'
 
 interface TopbarProps {
@@ -9,14 +9,26 @@ interface TopbarProps {
 
 export function Topbar({ onMenuClick }: TopbarProps) {
   const navigate = useNavigate()
+  const location = useLocation()
   const [query, setQuery] = useState('')
 
-  const handleSearch = debounce((...args: unknown[]) => {
-    const q = args[0] as string
-    if (q.trim().length >= 2) {
-      navigate(`/search?q=${encodeURIComponent(q.trim())}`)
+  useEffect(() => {
+    if (location.pathname === '/search') {
+      const q = new URLSearchParams(location.search).get('q') || ''
+      setQuery(q)
     }
-  }, 350)
+  }, [location.pathname, location.search])
+
+  const handleSearch = useMemo(
+    () =>
+      debounce((...args: unknown[]) => {
+        const q = (args[0] as string).trim()
+        if (q.length >= 2) {
+          navigate(`/search?q=${encodeURIComponent(q)}`, { replace: location.pathname === '/search' })
+        }
+      }, 350),
+    [navigate, location.pathname]
+  )
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value
@@ -42,7 +54,7 @@ export function Topbar({ onMenuClick }: TopbarProps) {
         <Menu size={20} />
       </button>
 
-      <div className="hide-desktop" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+      <Link to="/" className="hide-desktop" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0, textDecoration: 'none' }}>
         <div style={{
           width: 28, height: 28,
           background: 'linear-gradient(135deg, var(--color-primary-600), var(--color-primary-800))',
@@ -51,15 +63,15 @@ export function Topbar({ onMenuClick }: TopbarProps) {
         }}>
           <GraduationCap size={15} color="#fff" />
         </div>
-        <span style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--color-primary-800)' }}>SRU Study</span>
-      </div>
+        <span className="hide-xs" style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--color-primary-800)' }}>SRU Study</span>
+      </Link>
 
       {/* Search bar */}
       <div className="search-bar" style={{ flex: 1 }}>
         <Search size={15} style={{ color: 'var(--text-subtle)', flexShrink: 0 }} />
         <input
           type="search"
-          placeholder="Search subjects, papers, topics…"
+          placeholder="Search subjects, papers…"
           value={query}
           onChange={handleChange}
           onKeyDown={handleKeyDown}
@@ -68,6 +80,11 @@ export function Topbar({ onMenuClick }: TopbarProps) {
         />
       </div>
 
+      {/* Quick upload button on mobile & desktop */}
+      <Link to="/upload" className="btn btn-primary btn-sm" style={{ flexShrink: 0 }} aria-label="Upload material">
+        <Upload size={14} />
+        <span className="hide-xs">Upload</span>
+      </Link>
     </header>
   )
 }
