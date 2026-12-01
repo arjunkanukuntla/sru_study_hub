@@ -4,7 +4,7 @@ import {
   Shield, Trash2, Flag, Settings, LogOut, RefreshCw,
   CheckCircle, AlertTriangle, FileText, BookOpen, Bell,
   Eye, ExternalLink, X, BarChart3, HardDrive, Users,
-  Search, RotateCcw, Calendar, ArrowUpRight,
+  Search, RotateCcw, Calendar, ArrowUpRight, Pencil, Copy,
 } from 'lucide-react'
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid,
@@ -12,8 +12,10 @@ import {
 import {
   isAdminLoggedIn, adminLogout, fetchAllPapersAdmin, fetchAllResourcesAdmin,
   fetchAllReports, deleteContent, updateReportStatus, fetchSiteSettings,
-  updateSiteSettings, type Report,
+  updateSiteSettings, updateContentMeta, duplicateContentToBranches,
+  normalizeExamKey, getExamDisplayLabel, type Report,
 } from '@/lib/adminUtils'
+import { BRANCHES, ACADEMIC_YEARS, EXAM_TYPES, RESOURCE_TYPES } from '@/data/catalog'
 import { formatBytes } from '@/lib/fileUtils'
 
 type Tab = 'analytics' | 'reports' | 'papers' | 'resources' | 'settings'
@@ -29,6 +31,16 @@ interface DeleteConfirmTarget {
   id: string
   fileUrl?: string
   name: string
+}
+
+interface EditTarget {
+  table: 'papers' | 'resources'
+  item: any
+}
+
+interface DuplicateTarget {
+  table: 'papers' | 'resources'
+  item: any
 }
 
 const REPORT_AUTO_FLAG = 3
@@ -51,6 +63,9 @@ export default function AdminDashboard() {
   const [toast, setToast] = useState<{ msg: string; type: 'ok' | 'err' } | null>(null)
   const [preview, setPreview] = useState<PreviewTarget | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<DeleteConfirmTarget | null>(null)
+  const [editTarget, setEditTarget] = useState<EditTarget | null>(null)
+  const [duplicateTarget, setDuplicateTarget] = useState<DuplicateTarget | null>(null)
+  const [savingAction, setSavingAction] = useState(false)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
 
   const showToast = useCallback((msg: string, type: 'ok' | 'err' = 'ok') => {
@@ -141,6 +156,46 @@ export default function AdminDashboard() {
     await updateSiteSettings(settings)
     setSavingSettings(false)
     showToast('Site settings saved.')
+  }
+
+  const handleSaveEdit = async (patch: Record<string, unknown>) => {
+    if (!editTarget) return
+    setSavingAction(true)
+    const res = await updateContentMeta(editTarget.table, editTarget.item.id, patch)
+    setSavingAction(false)
+    if (!res.ok) {
+      showToast(`Update failed: ${res.error || 'Unknown error'}`, 'err')
+      return
+    }
+    if (editTarget.table === 'papers') {
+      setPapers(prev => prev.map(p => (p.id === editTarget.item.id ? res.data : p)))
+    } else {
+      setResources(prev => prev.map(r => (r.id === editTarget.item.id ? res.data : r)))
+    }
+    setEditTarget(null)
+    showToast('Updated successfully.')
+  }
+
+  const handleDuplicate = async (
+    branches: string[],
+    overrides: { subject_name?: string; title?: string; exam_type?: string; type?: string; academic_year?: string; semester_number?: number }
+  ) => {
+    if (!duplicateTarget) return
+    setSavingAction(true)
+    const res = await duplicateContentToBranches(duplicateTarget.table, duplicateTarget.item, branches, overrides)
+    setSavingAction(false)
+    if (!res.ok) {
+      showToast(`Duplicate failed: ${res.error || 'Unknown error'}`, 'err')
+      return
+    }
+    const added = res.rows || []
+    if (duplicateTarget.table === 'papers') {
+      setPapers(prev => [...added, ...prev])
+    } else {
+      setResources(prev => [...added, ...prev])
+    }
+    setDuplicateTarget(null)
+    showToast(`Duplicated to ${added.length} branch${added.length !== 1 ? 'es' : ''}.`)
   }
 
   const logout = () => {
@@ -350,10 +405,12 @@ export default function AdminDashboard() {
             onPreview={item =>
               setPreview({
                 title: item.subject_name || 'Paper',
-                subtitle: `${item.branch_code || ''} · ${item.exam_label || item.exam_type || ''} · ${item.academic_year || ''}`,
+                subtitle: `${item.branch_code || ''} · ${getExamDisplayLabel(item.exam_type, item.exam_label)} · ${item.academic_year || ''}`,
                 fileUrl: item.file_url,
               })
             }
+            onEdit={item => setEditTarget({ table: 'papers', item })}
+            onDuplicate={item => setDuplicateTarget({ table: 'papers', item })}
             onRequestDelete={item =>
               setDeleteTarget({
                 table: 'papers',
@@ -379,6 +436,8 @@ export default function AdminDashboard() {
                 fileUrl: item.file_url,
               })
             }
+            onEdit={item => setEditTarget({ table: 'resources', item })}
+            onDuplicate={item => setDuplicateTarget({ table: 'resources', item })}
             onRequestDelete={item =>
               setDeleteTarget({
                 table: 'resources',
@@ -436,6 +495,26 @@ export default function AdminDashboard() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Edit Metadata Modal */}
+      {editTarget && (
+        <EditContentModal
+          target={editTarget}
+          saving={savingAction}
+          onClose={() => !savingAction && setEditTarget(null)}
+          onSave={handleSaveEdit}
+        />
+      )}
+
+      {/* Duplicate to Branches Modal */}
+      {duplicateTarget && (
+        <DuplicateContentModal
+          target={duplicateTarget}
+          saving={savingAction}
+          onClose={() => !savingAction && setDuplicateTarget(null)}
+          onDuplicate={handleDuplicate}
+        />
       )}
 
       {/* Delete Confirmation Modal */}
@@ -583,17 +662,19 @@ function AnalyticsPanel({ papers, resources, reports, onPreview, onOpenReports }
     return days
   }, [papers, resources])
 
-  // Exam type breakdown
+  // Exam type breakdown (all 6 SRU exam types normalized)
   const examBreakdown = useMemo(() => {
     const counts = new Map<string, number>()
+    Object.keys(EXAM_TYPES).forEach(k => counts.set(k, 0))
     for (const p of papers) {
-      const label = p.exam_label || p.exam_type || 'Other'
-      counts.set(label, (counts.get(label) || 0) + 1)
+      const key = normalizeExamKey(p.exam_type)
+      counts.set(key, (counts.get(key) || 0) + 1)
     }
     const total = papers.length || 1
-    return Array.from(counts.entries())
-      .map(([label, count]) => ({ label, count, pct: Math.round((count / total) * 100) }))
-      .sort((a, b) => b.count - a.count)
+    return Object.entries(EXAM_TYPES).map(([key, label]) => {
+      const count = counts.get(key) || 0
+      return { key, label, count, pct: Math.round((count / total) * 100) }
+    })
   }, [papers])
 
   // Top subjects
@@ -996,12 +1077,14 @@ function ReportsPanel({ reports, papers, resources, deleting, onStatusChange, on
 
 // ─── Content Table (Papers / Resources) ──────────────────────────────────────
 
-function ContentTable({ items, reports, type, deleting, onPreview, onRequestDelete, flagThreshold }: {
+function ContentTable({ items, reports, type, deleting, onPreview, onEdit, onDuplicate, onRequestDelete, flagThreshold }: {
   items: any[]
   reports: Report[]
   type: 'papers' | 'resources'
   deleting: string | null
   onPreview: (item: any) => void
+  onEdit: (item: any) => void
+  onDuplicate: (item: any) => void
   onRequestDelete: (item: any) => void
   flagThreshold: number
 }) {
@@ -1137,7 +1220,7 @@ function ContentTable({ items, reports, type, deleting, onPreview, onRequestDele
                     {item.branch_code || '—'}
                   </td>
                   <td style={{ padding: '0.75rem 1rem', fontSize: '0.8rem', color: '#94a3b8', whiteSpace: 'nowrap' }}>
-                    {item.exam_label || item.exam_type || item.type || '—'}
+                    {type === 'papers' ? getExamDisplayLabel(item.exam_type, item.exam_label) : (RESOURCE_TYPES[item.type as keyof typeof RESOURCE_TYPES] || item.type || '—')}
                   </td>
                   <td style={{ padding: '0.75rem 1rem', fontSize: '0.8rem', color: '#94a3b8', whiteSpace: 'nowrap' }}>
                     {item.file_size ? formatBytes(item.file_size) : '—'}
@@ -1155,12 +1238,18 @@ function ContentTable({ items, reports, type, deleting, onPreview, onRequestDele
                     </span>
                   </td>
                   <td style={{ padding: '0.75rem 1rem', whiteSpace: 'nowrap' }}>
-                    <div style={{ display: 'flex', gap: '0.4rem' }}>
+                    <div style={{ display: 'flex', gap: '0.35rem' }}>
                       {item.file_url && (
-                        <button onClick={() => onPreview(item)} style={styles.viewChip}>
+                        <button onClick={() => onPreview(item)} style={styles.viewChip} title="Preview file">
                           <Eye size={11} /> Preview
                         </button>
                       )}
+                      <button onClick={() => onEdit(item)} style={styles.neutralChip} title="Edit subject, branch, or exam type">
+                        <Pencil size={11} /> Edit
+                      </button>
+                      <button onClick={() => onDuplicate(item)} style={styles.resolveChip} title="Duplicate to other branch(es)">
+                        <Copy size={11} /> Duplicate
+                      </button>
                       <button
                         onClick={() => onRequestDelete(item)}
                         disabled={deleting === item.id}
@@ -1175,6 +1264,281 @@ function ContentTable({ items, reports, type, deleting, onPreview, onRequestDele
             })}
           </tbody>
         </table>
+      </div>
+    </div>
+  )
+}
+
+// ─── Edit & Duplicate Modals ─────────────────────────────────────────────────
+
+function EditContentModal({ target, saving, onClose, onSave }: {
+  target: EditTarget
+  saving: boolean
+  onClose: () => void
+  onSave: (patch: Record<string, unknown>) => void
+}) {
+  const { table, item } = target
+  const [subjectName, setSubjectName] = useState(item.subject_name || '')
+  const [branchCode, setBranchCode] = useState(item.branch_code || 'CSE')
+  const [examType, setExamType] = useState(() => normalizeExamKey(item.exam_type))
+  const [resType, setResType] = useState(item.type || 'notes')
+  const [title, setTitle] = useState(item.title || '')
+  const [academicYear, setAcademicYear] = useState(item.academic_year || '2025-26')
+  const [semesterNumber, setSemesterNumber] = useState(String(item.semester_number || 1))
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!subjectName.trim()) return
+    if (table === 'papers') {
+      onSave({
+        subject_name: subjectName.trim(),
+        branch_code: branchCode,
+        exam_type: examType,
+        academic_year: academicYear,
+        semester_number: Number(semesterNumber) || 1,
+      })
+    } else {
+      onSave({
+        subject_name: subjectName.trim(),
+        title: title.trim() || subjectName.trim(),
+        branch_code: branchCode,
+        type: resType,
+        academic_year: academicYear,
+      })
+    }
+  }
+
+  return (
+    <div style={styles.modalBackdrop} onClick={onClose}>
+      <div style={styles.confirmModal} onClick={e => e.stopPropagation()}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
+          <h3 style={{ margin: 0, fontSize: '1rem', color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Pencil size={15} style={{ color: '#818cf8' }} /> Edit {table === 'papers' ? 'Paper' : 'Resource'}
+          </h3>
+          <button onClick={onClose} style={styles.closeBtn} aria-label="Close"><X size={15} /></button>
+        </div>
+
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          <div>
+            <label style={styles.fieldLabel}>Subject Name</label>
+            <input value={subjectName} onChange={e => setSubjectName(e.target.value)} required style={styles.fieldInput} />
+          </div>
+
+          {table === 'resources' && (
+            <div>
+              <label style={styles.fieldLabel}>Resource Title</label>
+              <input value={title} onChange={e => setTitle(e.target.value)} required style={styles.fieldInput} />
+            </div>
+          )}
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
+            <div>
+              <label style={styles.fieldLabel}>Branch</label>
+              <select value={branchCode} onChange={e => setBranchCode(e.target.value)} style={styles.fieldInput}>
+                {BRANCHES.map(b => <option key={b.id} value={b.code}>{b.code}</option>)}
+              </select>
+            </div>
+
+            {table === 'papers' ? (
+              <div>
+                <label style={styles.fieldLabel}>Exam Type</label>
+                <select value={examType} onChange={e => setExamType(e.target.value)} style={styles.fieldInput}>
+                  {Object.entries(EXAM_TYPES).map(([k, label]) => (
+                    <option key={k} value={k}>{label}</option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div>
+                <label style={styles.fieldLabel}>Resource Type</label>
+                <select value={resType} onChange={e => setResType(e.target.value)} style={styles.fieldInput}>
+                  {Object.entries(RESOURCE_TYPES).map(([k, label]) => (
+                    <option key={k} value={k}>{label}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: table === 'papers' ? '1fr 1fr' : '1fr', gap: '0.65rem' }}>
+            <div>
+              <label style={styles.fieldLabel}>Academic Year</label>
+              <select value={academicYear} onChange={e => setAcademicYear(e.target.value)} style={styles.fieldInput}>
+                {ACADEMIC_YEARS.map(y => <option key={y.id} value={y.id}>{y.label}</option>)}
+              </select>
+            </div>
+            {table === 'papers' && (
+              <div>
+                <label style={styles.fieldLabel}>Semester</label>
+                <select value={semesterNumber} onChange={e => setSemesterNumber(e.target.value)} style={styles.fieldInput}>
+                  {['1', '2', '3', '4', '5', '6', '7', '8'].map(s => (
+                    <option key={s} value={s}>Semester {s}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.35rem' }}>
+            <button type="button" onClick={onClose} disabled={saving} style={styles.ghostBtn}>Cancel</button>
+            <button
+              type="submit"
+              disabled={saving}
+              style={{
+                background: 'linear-gradient(135deg, #6366f1, #7c3aed)', color: '#fff',
+                border: 'none', borderRadius: 8, padding: '0.5rem 1rem',
+                fontSize: '0.82rem', fontWeight: 700, cursor: saving ? 'not-allowed' : 'pointer',
+                fontFamily: 'var(--font-sans)', opacity: saving ? 0.6 : 1,
+              }}
+            >
+              {saving ? 'Saving…' : 'Save Changes'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+function DuplicateContentModal({ target, saving, onClose, onDuplicate }: {
+  target: DuplicateTarget
+  saving: boolean
+  onClose: () => void
+  onDuplicate: (
+    branches: string[],
+    overrides: { subject_name?: string; title?: string; exam_type?: string; type?: string; academic_year?: string; semester_number?: number }
+  ) => void
+}) {
+  const { table, item } = target
+  const [selectedBranches, setSelectedBranches] = useState<string[]>([])
+  const [subjectName, setSubjectName] = useState(item.subject_name || '')
+  const [examType, setExamType] = useState(() => normalizeExamKey(item.exam_type))
+  const [resType, setResType] = useState(item.type || 'notes')
+  const [academicYear, setAcademicYear] = useState(item.academic_year || '2025-26')
+  const [semesterNumber, setSemesterNumber] = useState(String(item.semester_number || 1))
+
+  const toggleBranch = (code: string) => {
+    setSelectedBranches(prev =>
+      prev.includes(code) ? prev.filter(c => c !== code) : [...prev, code]
+    )
+  }
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (selectedBranches.length === 0) return
+    onDuplicate(selectedBranches, {
+      subject_name: subjectName.trim() || item.subject_name,
+      title: item.title,
+      exam_type: table === 'papers' ? examType : undefined,
+      type: table === 'resources' ? resType : undefined,
+      academic_year: academicYear,
+      semester_number: Number(semesterNumber) || 1,
+    })
+  }
+
+  return (
+    <div style={styles.modalBackdrop} onClick={onClose}>
+      <div style={{ ...styles.confirmModal, maxWidth: 480 }} onClick={e => e.stopPropagation()}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
+          <h3 style={{ margin: 0, fontSize: '1rem', color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Copy size={15} style={{ color: '#4ade80' }} /> Duplicate to Branch(es)
+          </h3>
+          <button onClick={onClose} style={styles.closeBtn} aria-label="Close"><X size={15} /></button>
+        </div>
+
+        <p style={{ margin: '0 0 0.85rem', fontSize: '0.78rem', color: '#94a3b8' }}>
+          Reuses the same uploaded file without re-uploading. Currently in <strong style={{ color: '#e2e8f0' }}>{item.branch_code}</strong>.
+        </p>
+
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          <div>
+            <label style={styles.fieldLabel}>Target Branch(es) *</label>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+              {BRANCHES.map(b => {
+                const active = selectedBranches.includes(b.code)
+                const isSame = b.code.toLowerCase() === String(item.branch_code || '').toLowerCase()
+                return (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => toggleBranch(b.code)}
+                    style={{
+                      padding: '5px 10px', borderRadius: 6, cursor: 'pointer',
+                      fontFamily: 'var(--font-sans)', fontSize: '0.76rem', fontWeight: 600,
+                      border: `1px solid ${active ? '#4ade80' : 'rgba(255,255,255,0.12)'}`,
+                      background: active ? 'rgba(34,197,94,0.18)' : 'rgba(255,255,255,0.04)',
+                      color: active ? '#4ade80' : isSame ? '#64748b' : '#cbd5e1',
+                    }}
+                  >
+                    {b.code}{isSame ? ' (current)' : ''}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <div>
+            <label style={styles.fieldLabel}>Subject Name</label>
+            <input value={subjectName} onChange={e => setSubjectName(e.target.value)} required style={styles.fieldInput} />
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
+            {table === 'papers' ? (
+              <div>
+                <label style={styles.fieldLabel}>Exam Type</label>
+                <select value={examType} onChange={e => setExamType(e.target.value)} style={styles.fieldInput}>
+                  {Object.entries(EXAM_TYPES).map(([k, label]) => (
+                    <option key={k} value={k}>{label}</option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div>
+                <label style={styles.fieldLabel}>Resource Type</label>
+                <select value={resType} onChange={e => setResType(e.target.value)} style={styles.fieldInput}>
+                  {Object.entries(RESOURCE_TYPES).map(([k, label]) => (
+                    <option key={k} value={k}>{label}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div>
+              <label style={styles.fieldLabel}>Academic Year</label>
+              <select value={academicYear} onChange={e => setAcademicYear(e.target.value)} style={styles.fieldInput}>
+                {ACADEMIC_YEARS.map(y => <option key={y.id} value={y.id}>{y.label}</option>)}
+              </select>
+            </div>
+          </div>
+
+          {table === 'papers' && (
+            <div>
+              <label style={styles.fieldLabel}>Semester</label>
+              <select value={semesterNumber} onChange={e => setSemesterNumber(e.target.value)} style={styles.fieldInput}>
+                {['1', '2', '3', '4', '5', '6', '7', '8'].map(s => (
+                  <option key={s} value={s}>Semester {s}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.25rem' }}>
+            <button type="button" onClick={onClose} disabled={saving} style={styles.ghostBtn}>Cancel</button>
+            <button
+              type="submit"
+              disabled={saving || selectedBranches.length === 0}
+              style={{
+                background: selectedBranches.length === 0 ? 'rgba(34,197,94,0.25)' : '#16a34a',
+                color: '#fff', border: 'none', borderRadius: 8, padding: '0.5rem 1rem',
+                fontSize: '0.82rem', fontWeight: 700,
+                cursor: saving || selectedBranches.length === 0 ? 'not-allowed' : 'pointer',
+                fontFamily: 'var(--font-sans)',
+              }}
+            >
+              {saving ? 'Duplicating…' : `Duplicate to ${selectedBranches.length || 0} Branch${selectedBranches.length === 1 ? '' : 'es'}`}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   )
@@ -1509,6 +1873,25 @@ const styles: Record<string, React.CSSProperties> = {
     padding: '0.625rem',
     fontSize: '0.84rem',
     resize: 'vertical',
+    outline: 'none',
+    fontFamily: 'var(--font-sans)',
+  },
+  fieldLabel: {
+    display: 'block',
+    color: '#94a3b8',
+    fontSize: '0.75rem',
+    fontWeight: 600,
+    marginBottom: '0.3rem',
+  },
+  fieldInput: {
+    width: '100%',
+    boxSizing: 'border-box',
+    background: '#090d16',
+    border: '1px solid rgba(255,255,255,0.14)',
+    borderRadius: 7,
+    color: '#f1f5f9',
+    padding: '0.5rem 0.65rem',
+    fontSize: '0.83rem',
     outline: 'none',
     fontFamily: 'var(--font-sans)',
   },

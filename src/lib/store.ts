@@ -56,14 +56,20 @@ export const useAppStore = create<AppState>()(
           console.log(`☁️ Cloud sync: ${cloud.papers.length} papers, ${cloud.resources.length} resources, ${cloud.subjects.length} subjects`)
 
           set((_state) => {
-            // ── Build complete authoritative Subjects list ──────────────────────
+            // ── Build complete authoritative Subjects list (keyed by name + branch) ──
             const subjectMap = new Map<string, Subject>()
+            const branchCodeToId = (code?: string) => {
+              const c = (code || 'CSE').toLowerCase().trim()
+              const match = BRANCHES.find(b => b.code.toLowerCase() === c || b.id.toLowerCase() === c)
+              return match ? match.id : 'cse'
+            }
 
             const registerSubject = (s: Subject) => {
               const normName = s.name.toLowerCase().trim()
               if (!normName) return
-              if (!subjectMap.has(normName)) {
-                subjectMap.set(normName, s)
+              const key = `${normName}::${(s.branch_id || 'cse').toLowerCase().trim()}`
+              if (!subjectMap.has(key)) {
+                subjectMap.set(key, s)
               }
             }
 
@@ -81,17 +87,13 @@ export const useAppStore = create<AppState>()(
             for (const p of cloud.papers) {
               if (p.subject_name) {
                 const normName = p.subject_name.toLowerCase().trim()
-                if (!subjectMap.has(normName)) {
-                  const branchCode = p.branch_code || 'CSE'
-                  const matchingBranch = BRANCHES.find(
-                    b => b.code.toLowerCase() === branchCode.toLowerCase() || b.id.toLowerCase() === branchCode.toLowerCase()
-                  )
-                  const branchId = matchingBranch ? matchingBranch.id : 'cse'
-
+                const branchId = branchCodeToId(p.branch_code)
+                const key = `${normName}::${branchId}`
+                if (!subjectMap.has(key)) {
                   const cleanName = p.subject_name.trim()
                   const code = cleanName.split(' ').map(w => w[0]?.toUpperCase() || '').join('').slice(0, 4) + '101'
                   const dynamicSub: Subject = {
-                    id: p.subject_id || `sub-${cleanName.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
+                    id: p.subject_id || `sub-${cleanName.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${branchId}`,
                     name: cleanName,
                     code,
                     branch_id: branchId,
@@ -109,17 +111,13 @@ export const useAppStore = create<AppState>()(
             for (const r of cloud.resources) {
               if (r.subject_name) {
                 const normName = r.subject_name.toLowerCase().trim()
-                if (!subjectMap.has(normName)) {
-                  const branchCode = r.branch_code || 'CSE'
-                  const matchingBranch = BRANCHES.find(
-                    b => b.code.toLowerCase() === branchCode.toLowerCase() || b.id.toLowerCase() === branchCode.toLowerCase()
-                  )
-                  const branchId = matchingBranch ? matchingBranch.id : 'cse'
-
+                const branchId = branchCodeToId(r.branch_code)
+                const key = `${normName}::${branchId}`
+                if (!subjectMap.has(key)) {
                   const cleanName = r.subject_name.trim()
                   const code = cleanName.split(' ').map(w => w[0]?.toUpperCase() || '').join('').slice(0, 4) + '101'
                   const dynamicSub: Subject = {
-                    id: r.subject_id || `sub-${cleanName.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
+                    id: r.subject_id || `sub-${cleanName.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${branchId}`,
                     name: cleanName,
                     code,
                     branch_id: branchId,
@@ -136,9 +134,10 @@ export const useAppStore = create<AppState>()(
             const mergedSubjects = Array.from(subjectMap.values())
 
             // ── Remap paper/resource subject_ids to match unified subject IDs ──
-            const remapSubjectId = <T extends { subject_id: string; subject_name?: string }>(item: T): T => {
+            const remapSubjectId = <T extends { subject_id: string; subject_name?: string; branch_code?: string }>(item: T): T => {
               const normName = (item.subject_name || '').toLowerCase().trim()
-              const matchedSubject = subjectMap.get(normName)
+              const branchId = branchCodeToId(item.branch_code)
+              const matchedSubject = subjectMap.get(`${normName}::${branchId}`)
               if (matchedSubject) {
                 return { ...item, subject_id: matchedSubject.id, subject_name: matchedSubject.name }
               }

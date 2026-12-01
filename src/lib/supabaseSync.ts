@@ -7,7 +7,7 @@ import type { Subject, Paper, Resource } from '@/data/catalog'
  * Used to convert local text IDs into consistent UUID values for Supabase uuid columns.
  * If the string is already a valid UUID, it's returned as-is.
  */
-function deterministicUuid(str: string): string {
+export function deterministicUuid(str: string): string {
   if (!str) return crypto.randomUUID()
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str)) {
     return str
@@ -34,7 +34,7 @@ function deterministicUuid(str: string): string {
   ].join('-')
 }
 
-function mapExamType(type: string): string {
+export function mapExamType(type: string): string {
   if (type === 'midterm' || type === 'mid1') return 'mid1'
   if (type === 'mid2') return 'mid2'
   if (type === 're_mid' || type === 'remid') return 're_mid'

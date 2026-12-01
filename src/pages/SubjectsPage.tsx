@@ -61,8 +61,13 @@ export default function SubjectsPage() {
     const map = new Map<string, { papers: number; resources: number }>()
     for (const s of subjects) {
       const sName = s.name.toLowerCase()
-      const pCount = papers.filter(p => p.subject_id === s.id || p.subject_name.toLowerCase() === sName).length
-      const rCount = resources.filter(r => r.subject_id === s.id || r.subject_name.toLowerCase() === sName).length
+      const bCode = BRANCHES.find(b => b.id === s.branch_id)?.code.toLowerCase() || ''
+      const pCount = papers.filter(
+        p => p.subject_id === s.id || (p.subject_name.toLowerCase() === sName && p.branch_code.toLowerCase() === bCode)
+      ).length
+      const rCount = resources.filter(
+        r => r.subject_id === s.id || (r.subject_name.toLowerCase() === sName && r.branch_code.toLowerCase() === bCode)
+      ).length
       map.set(s.id, { papers: pCount, resources: rCount })
     }
     return map

@@ -3,6 +3,9 @@
  * site settings (maintenance mode), and paper/resource queries.
  */
 import { supabase } from './supabase'
+import { EXAM_TYPES } from '@/data/catalog'
+import { deterministicUuid, mapExamType, mapPaperRow, mapResourceRow } from './supabaseSync'
+import { useAppStore } from './store'
 
 const ADMIN_KEY = 'sru_admin_token'
 const ADMIN_PASS_SESSION_KEY = 'sru_admin_session_secret'
@@ -253,7 +256,167 @@ export async function fetchAllResourcesAdmin() {
   return data || []
 }
 
-import { useAppStore } from './store'
+export function normalizeExamKey(examType?: string): string {
+  const t = (examType || '').toLowerCase()
+  if (t === 'mid1' || t === 'mid2' || t === 'midterm' || t === 'mid') return 'midterm'
+  if (t === 're_mid' || t === 'remid' || t === 're-mid') return 're_mid'
+  if (t === 'endterm' || t === 'end_term') return 'endterm'
+  if (t === 'supplementary' || t === 'supply') return 'supplementary'
+  if (t === 'lab_mid') return 'lab_mid'
+  if (t === 'lab_end') return 'lab_end'
+  return 'midterm'
+}
+
+export function getExamDisplayLabel(examType?: string, fallbackLabel?: string): string {
+  const key = normalizeExamKey(examType)
+  return EXAM_TYPES[key] || fallbackLabel || 'Mid'
+}
+
+export async function updateContentMeta(
+  table: 'papers' | 'resources',
+  id: string,
+  patch: Record<string, unknown>
+): Promise<{ ok: boolean; data?: any; error?: string }> {
+  const dbPatch = { ...patch }
+  if (table === 'papers' && typeof dbPatch.exam_type === 'string') {
+    const normKey = normalizeExamKey(dbPatch.exam_type)
+    dbPatch.exam_type = mapExamType(normKey)
+    dbPatch.exam_label = EXAM_TYPES[normKey] || String(dbPatch.exam_label || 'Mid')
+  }
+  if (typeof dbPatch.subject_name === 'string' && typeof dbPatch.branch_code === 'string') {
+    dbPatch.subject_id = deterministicUuid(
+      `sub-${dbPatch.subject_name.trim().toLowerCase().replace(/[^a-z0-9]/g, '-')}-${dbPatch.branch_code.trim().toLowerCase()}`
+    )
+  }
+
+  let updatedRow: any = null
+  if (isLocalEnvironment()) {
+    try {
+      const res = await fetch('/__local-admin/update-content', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-password': getSessionSecret(),
+        },
+        body: JSON.stringify({ table, id, patch: dbPatch }),
+      })
+      const json = await res.json()
+      if (!json.fallback) {
+        if (!res.ok || !json.ok) return { ok: false, error: json.error || 'Update failed' }
+        updatedRow = json.data
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  if (!updatedRow) {
+    const { data, error } = await supabase.from(table).update(dbPatch).eq('id', id).select().single()
+    if (error) return { ok: false, error: error.message }
+    updatedRow = data
+  }
+
+  const store = useAppStore.getState()
+  if (table === 'papers' && updatedRow) {
+    store.addPaper(mapPaperRow(updatedRow))
+  } else if (table === 'resources' && updatedRow) {
+    store.addResource(mapResourceRow(updatedRow))
+  }
+
+  return { ok: true, data: updatedRow }
+}
+
+export async function duplicateContentToBranches(
+  table: 'papers' | 'resources',
+  sourceItem: Record<string, any>,
+  targetBranchCodes: string[],
+  overrides: {
+    subject_name?: string
+    title?: string
+    exam_type?: string
+    type?: string
+    academic_year?: string
+    semester_number?: number
+  } = {}
+): Promise<{ ok: boolean; rows?: any[]; error?: string }> {
+  const cleanBranches = Array.from(new Set(targetBranchCodes.map(b => b.trim()).filter(Boolean)))
+  if (cleanBranches.length === 0) return { ok: false, error: 'Select at least one target branch' }
+
+  const subjectName = (overrides.subject_name ?? sourceItem.subject_name ?? 'Subject').trim()
+
+  const rows = cleanBranches.map(branchCode => {
+    const subjectId = deterministicUuid(
+      `sub-${subjectName.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${branchCode.toLowerCase()}`
+    )
+    if (table === 'papers') {
+      const normKey = normalizeExamKey(overrides.exam_type ?? sourceItem.exam_type)
+      return {
+        id: crypto.randomUUID(),
+        subject_id: subjectId,
+        subject_name: subjectName,
+        branch_code: branchCode,
+        exam_type: mapExamType(normKey),
+        exam_label: EXAM_TYPES[normKey] || 'Mid',
+        academic_year: overrides.academic_year ?? sourceItem.academic_year ?? '2025-26',
+        semester_number: Number(overrides.semester_number ?? sourceItem.semester_number ?? 1),
+        file_url: sourceItem.file_url,
+        uploaded_by: sourceItem.uploaded_by || 'admin',
+        verification_status: 'verified',
+        file_size: sourceItem.file_size ? Number(sourceItem.file_size) : null,
+        sha256: null, // PostgreSQL treats NULL as distinct so same file can exist across branches
+      }
+    }
+    return {
+      id: crypto.randomUUID(),
+      subject_id: subjectId,
+      subject_name: subjectName,
+      branch_code: branchCode,
+      type: overrides.type ?? sourceItem.type ?? 'notes',
+      title: (overrides.title ?? sourceItem.title ?? subjectName).trim(),
+      description: sourceItem.description || '',
+      file_url: sourceItem.file_url,
+      uploaded_by: sourceItem.uploaded_by || 'admin',
+      verification_status: 'verified',
+      academic_year: overrides.academic_year ?? sourceItem.academic_year ?? '2025-26',
+      sha256: null,
+    }
+  })
+
+  let insertedRows: any[] | null = null
+  if (isLocalEnvironment()) {
+    try {
+      const res = await fetch('/__local-admin/duplicate-content', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-password': getSessionSecret(),
+        },
+        body: JSON.stringify({ table, rows }),
+      })
+      const json = await res.json()
+      if (!json.fallback) {
+        if (!res.ok || !json.ok) return { ok: false, error: json.error || 'Duplicate failed' }
+        insertedRows = json.data
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  if (!insertedRows) {
+    const { data, error } = await supabase.from(table).insert(rows).select()
+    if (error) return { ok: false, error: error.message }
+    insertedRows = data || []
+  }
+
+  const store = useAppStore.getState()
+  for (const row of insertedRows) {
+    if (table === 'papers') store.addPaper(mapPaperRow(row))
+    else store.addResource(mapResourceRow(row))
+  }
+
+  return { ok: true, rows: insertedRows }
+}
 
 export async function deleteContent(
   table: 'papers' | 'resources',

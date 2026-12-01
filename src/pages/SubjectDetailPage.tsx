@@ -32,9 +32,14 @@ export default function SubjectDetailPage() {
   }
 
   const branch = BRANCHES.find(b => b.id === subject.branch_id)
-  const subjectPapers = papers.filter(p => p.subject_id === id || p.subject_name.toLowerCase() === subject.name.toLowerCase())
+  const bCode = (branch?.code || '').toLowerCase()
+  const subjectPapers = papers.filter(
+    p => p.subject_id === id || (p.subject_name.toLowerCase() === subject.name.toLowerCase() && p.branch_code.toLowerCase() === bCode)
+  )
   const subjectTopics = allTopics.filter(t => t.subject_id === id).sort((a, b) => b.appearances - a.appearances)
-  const subjectResources = resources.filter(r => r.subject_id === id || r.subject_name.toLowerCase() === subject.name.toLowerCase())
+  const subjectResources = resources.filter(
+    r => r.subject_id === id || (r.subject_name.toLowerCase() === subject.name.toLowerCase() && r.branch_code.toLowerCase() === bCode)
+  )
   const units = allUnits.filter(u => u.subject_id === id)
 
   const paramTab = searchParams.get('tab')

@@ -65,8 +65,13 @@ export default function HomePage() {
   const activeSubjects = subjects
     .map(s => {
       const sName = s.name.toLowerCase()
-      const paperCount = papers.filter(p => p.subject_id === s.id || p.subject_name.toLowerCase() === sName).length
-      const resCount = resources.filter(r => r.subject_id === s.id || r.subject_name.toLowerCase() === sName).length
+      const bCode = BRANCHES.find(b => b.id === s.branch_id)?.code.toLowerCase() || ''
+      const paperCount = papers.filter(
+        p => p.subject_id === s.id || (p.subject_name.toLowerCase() === sName && p.branch_code.toLowerCase() === bCode)
+      ).length
+      const resCount = resources.filter(
+        r => r.subject_id === s.id || (r.subject_name.toLowerCase() === sName && r.branch_code.toLowerCase() === bCode)
+      ).length
       return { subject: s, paperCount, resCount }
     })
     .filter(item => item.paperCount > 0 || item.resCount > 0)

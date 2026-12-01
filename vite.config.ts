@@ -155,6 +155,33 @@ function localAdminPlugin(): Plugin {
             return
           }
 
+          if (route === '/__local-admin/update-content' && req.method === 'POST') {
+            const body = await readJsonBody(req)
+            const table = body.table === 'resources' ? 'resources' : 'papers'
+            const id = String(body.id || '')
+            const patch = (body.patch && typeof body.patch === 'object') ? body.patch as Record<string, unknown> : {}
+            const { data, error } = await adminClient.from(table).update(patch).eq('id', id).select().single()
+            if (error) {
+              sendJson(res, 400, { ok: false, error: error.message })
+              return
+            }
+            sendJson(res, 200, { ok: true, data })
+            return
+          }
+
+          if (route === '/__local-admin/duplicate-content' && req.method === 'POST') {
+            const body = await readJsonBody(req)
+            const table = body.table === 'resources' ? 'resources' : 'papers'
+            const rows = Array.isArray(body.rows) ? body.rows : []
+            const { data, error } = await adminClient.from(table).insert(rows).select()
+            if (error) {
+              sendJson(res, 400, { ok: false, error: error.message })
+              return
+            }
+            sendJson(res, 200, { ok: true, data: data || [] })
+            return
+          }
+
           if (route === '/__local-admin/update-settings' && req.method === 'POST') {
             const body = await readJsonBody(req)
             const rows: Array<{ key: string; value: string }> = []
