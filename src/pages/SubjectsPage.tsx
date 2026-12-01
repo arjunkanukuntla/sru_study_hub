@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { BookOpen, Search, Plus, X, FlaskConical, Library, FileText, ArrowRight } from 'lucide-react'
 import { BRANCHES, STUDY_YEARS } from '@/data/catalog'
 import { useAppStore } from '@/lib/store'
-import { FavoriteButton } from '@/pages/MyStudyPage'
+import { FavoriteButton } from '@/components/FavoriteButton'
 
 const SEMESTER_OPTIONS = ['1', '2', '3', '4', '5', '6', '7', '8']
 

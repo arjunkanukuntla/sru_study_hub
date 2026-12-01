@@ -4,7 +4,7 @@ import { BookOpen, Download, Eye } from 'lucide-react'
 import type { Paper } from '@/data/catalog'
 import { EXAM_TYPES } from '@/data/catalog'
 import { formatBytes } from '@/lib/fileUtils'
-import { FavoriteButton } from '@/pages/MyStudyPage'
+import { FavoriteButton } from '@/components/FavoriteButton'
 
 interface PaperCardProps {
   paper: Paper

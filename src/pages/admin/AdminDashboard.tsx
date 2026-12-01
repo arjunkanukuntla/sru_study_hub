@@ -59,24 +59,20 @@ export default function AdminDashboard() {
     setTimeout(() => setToast(null), 3500)
   }, [])
 
-  const loadAll = useCallback(async (initial = false) => {
-    if (initial) setLoading(true)
-    else setRefreshing(true)
-
-    const [p, r, rep, s, status] = await Promise.all([
-      fetchAllPapersAdmin(),
-      fetchAllResourcesAdmin(),
-      fetchAllReports(),
-      fetchSiteSettings(),
-      fetchLocalAdminStatus(),
-    ])
+  const applyLoadedData = useCallback((
+    p: any[],
+    r: any[],
+    rep: Report[],
+    s: { maintenance_mode: boolean; maintenance_message: string; announcement: string },
+    status: { configured: boolean; hasServiceRole: boolean },
+    initial: boolean
+  ) => {
     setPapers(p)
     setResources(r)
     setReports(rep)
     setSettings(s)
     setHasServiceRole(status.hasServiceRole)
     setLastUpdated(new Date())
-
     if (initial && rep.some(item => item.status === 'open')) {
       setTab('reports')
     }
@@ -84,13 +80,35 @@ export default function AdminDashboard() {
     setRefreshing(false)
   }, [])
 
+  const loadAll = useCallback(async () => {
+    setRefreshing(true)
+    const [p, r, rep, s, status] = await Promise.all([
+      fetchAllPapersAdmin(),
+      fetchAllResourcesAdmin(),
+      fetchAllReports(),
+      fetchSiteSettings(),
+      fetchLocalAdminStatus(),
+    ])
+    applyLoadedData(p, r, rep, s, status, false)
+  }, [applyLoadedData])
+
   useEffect(() => {
     if (!isAdminLoggedIn()) {
       navigate('/admin')
       return
     }
-    loadAll(true)
-  }, [loadAll, navigate])
+    let cancelled = false
+    Promise.all([
+      fetchAllPapersAdmin(),
+      fetchAllResourcesAdmin(),
+      fetchAllReports(),
+      fetchSiteSettings(),
+      fetchLocalAdminStatus(),
+    ]).then(([p, r, rep, s, status]) => {
+      if (!cancelled) applyLoadedData(p, r, rep, s, status, true)
+    })
+    return () => { cancelled = true }
+  }, [applyLoadedData, navigate])
 
   const executeDelete = async () => {
     if (!deleteTarget) return
@@ -195,7 +213,7 @@ export default function AdminDashboard() {
               View Site <ArrowUpRight size={13} />
             </Link>
             <button
-              onClick={() => loadAll(false)}
+              onClick={loadAll}
               disabled={refreshing}
               style={styles.ghostBtn}
               title="Refresh data from Supabase"

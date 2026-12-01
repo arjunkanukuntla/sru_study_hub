@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Search, GraduationCap, Menu, Upload } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { debounce } from '@/lib/fileUtils'
 
 interface TopbarProps {
@@ -11,13 +11,12 @@ export function Topbar({ onMenuClick }: TopbarProps) {
   const navigate = useNavigate()
   const location = useLocation()
   const [query, setQuery] = useState('')
+  const [lastSearchParam, setLastSearchParam] = useState('')
 
-  useEffect(() => {
-    if (location.pathname === '/search') {
-      const q = new URLSearchParams(location.search).get('q') || ''
-      setQuery(q)
-    }
-  }, [location.pathname, location.search])
+  if (location.pathname === '/search' && location.search !== lastSearchParam) {
+    setLastSearchParam(location.search)
+    setQuery(new URLSearchParams(location.search).get('q') || '')
+  }
 
   const handleSearch = useMemo(
     () =>

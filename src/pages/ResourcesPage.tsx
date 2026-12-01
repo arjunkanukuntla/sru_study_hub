@@ -4,7 +4,7 @@ import { Library, Upload, BookOpen, FlaskConical, FileText } from 'lucide-react'
 import { BRANCHES, ACADEMIC_YEARS, RESOURCE_TYPES } from '@/data/catalog'
 import { useAppStore } from '@/lib/store'
 import ReportButton from '@/components/ReportButton'
-import { FavoriteButton } from '@/pages/MyStudyPage'
+import { FavoriteButton } from '@/components/FavoriteButton'
 
 const TYPE_TABS = [
   { value: '', label: 'All' },

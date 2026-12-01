@@ -1,12 +1,12 @@
 import { useParams, Link } from 'react-router-dom'
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowLeft, BookOpen, Download, ExternalLink, Share2, FileText, Maximize2, Minimize2 } from 'lucide-react'
 import { EXAM_TYPES } from '@/data/catalog'
 import { formatBytes } from '@/lib/fileUtils'
 import { useAppStore } from '@/lib/store'
 import ReportButton from '@/components/ReportButton'
-import { FavoriteButton } from '@/pages/MyStudyPage'
+import { FavoriteButton } from '@/components/FavoriteButton'
 import { PaperCard } from '@/components/papers/PaperCard'
 
 const RECENT_KEY = 'sru_recent'
@@ -44,7 +44,7 @@ export default function PaperDetailPage() {
       .slice(0, 4)
   }, [papers, paper])
 
-  const toggleFullScreen = () => {
+  const toggleFullScreen = useCallback(() => {
     if (!isFullScreen) {
       setIsFullScreen(true)
       if (document.documentElement.requestFullscreen) {
@@ -56,7 +56,7 @@ export default function PaperDetailPage() {
         document.exitFullscreen().catch(() => {})
       }
     }
-  }
+  }, [isFullScreen])
 
   // Listen to browser native fullscreen change and Esc key
   useEffect(() => {
@@ -76,7 +76,7 @@ export default function PaperDetailPage() {
       document.removeEventListener('fullscreenchange', handleFullscreenChange)
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [isFullScreen])
+  }, [isFullScreen, toggleFullScreen])
 
   if (!paper) {
     return (

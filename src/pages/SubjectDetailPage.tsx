@@ -3,7 +3,7 @@ import { ArrowLeft, FileText, Library, BookOpen, Brain, Upload, FlaskConical } f
 import { BRANCHES, getFrequencyLabel, getFrequencyClass, getFrequencyEmoji } from '@/data/catalog'
 import { PaperCard } from '@/components/papers/PaperCard'
 import { useAppStore } from '@/lib/store'
-import { FavoriteButton } from '@/pages/MyStudyPage'
+import { FavoriteButton } from '@/components/FavoriteButton'
 import ReportButton from '@/components/ReportButton'
 
 const TABS = ['Papers', 'Resources', 'Topics', 'Overview'] as const

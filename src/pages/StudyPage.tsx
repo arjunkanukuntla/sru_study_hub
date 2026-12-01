@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Brain, Clock, CheckCircle, Circle, BookOpen, Calendar, Zap, FileText } from 'lucide-react'
-import { BRANCHES, getFrequencyLabel, getFrequencyEmoji } from '@/data/catalog'
+import { BRANCHES, getFrequencyLabel } from '@/data/catalog'
 import { useAppStore } from '@/lib/store'
 
 const TIME_OPTIONS = [
@@ -52,7 +52,6 @@ export default function StudyPage() {
   const [checklist, setChecklist] = useState<ChecklistItem[] | null>(null)
   const [generatedFor, setGeneratedFor] = useState<{ subjectId: string; hours: number } | null>(null)
 
-  const subject = subjects.find(s => s.id === selectedSubject)
   const topics = useMemo(() => allTopics.filter(t => t.subject_id === selectedSubject).sort((a, b) => b.appearances - a.appearances), [allTopics, selectedSubject])
   const units = allUnits.filter(u => u.subject_id === selectedSubject)
 

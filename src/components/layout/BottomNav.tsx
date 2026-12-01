@@ -1,6 +1,6 @@
 import { NavLink, useLocation } from 'react-router-dom'
 import { Home, BookOpen, FileText, Brain, MoreHorizontal, FlaskConical, Library, Search, Star, Upload, Info } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 const PRIMARY_ITEMS = [
   { to: '/',         label: 'Home',     icon: Home },
@@ -10,12 +10,11 @@ const PRIMARY_ITEMS = [
 ]
 
 export function BottomNav() {
-  const [moreOpen, setMoreOpen] = useState(false)
   const location = useLocation()
-
-  useEffect(() => {
-    setMoreOpen(false)
-  }, [location.pathname, location.search])
+  const routeKey = location.pathname + location.search
+  const [moreOpenRoute, setMoreOpenRoute] = useState<string | null>(null)
+  const moreOpen = moreOpenRoute === routeKey
+  const setMoreOpen = (open: boolean) => setMoreOpenRoute(open ? routeKey : null)
 
   return (
     <>

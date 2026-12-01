@@ -1,56 +1,16 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Star, FileText, Library, Clock, Trash2, BookOpen, Upload } from 'lucide-react'
 import { getAnonId } from '@/lib/anonId'
 import { useAppStore } from '@/lib/store'
+import { useFavorites } from '@/lib/favorites'
 
-const FAVORITES_KEY = 'sru_favorites'
 const RECENT_KEY = 'sru_recent'
 
-type FavoriteItem = { type: 'paper' | 'subject' | 'resource'; id: string; addedAt: string }
 type RecentItem = { type: 'paper' | 'subject'; id: string; viewedAt: string }
-
-function loadFavorites(): FavoriteItem[] {
-  try { return JSON.parse(localStorage.getItem(FAVORITES_KEY) || '[]') } catch { return [] }
-}
 
 function loadRecent(): RecentItem[] {
   try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]') } catch { return [] }
-}
-
-export function useFavorites() {
-  const [favorites, setFavorites] = useState<FavoriteItem[]>(loadFavorites)
-
-  const toggle = (type: FavoriteItem['type'], id: string) => {
-    setFavorites(prev => {
-      const exists = prev.find(f => f.type === type && f.id === id)
-      const next = exists
-        ? prev.filter(f => !(f.type === type && f.id === id))
-        : [...prev, { type, id, addedAt: new Date().toISOString() }]
-      localStorage.setItem(FAVORITES_KEY, JSON.stringify(next))
-      return next
-    })
-  }
-
-  const isFav = (type: FavoriteItem['type'], id: string) => favorites.some(f => f.type === type && f.id === id)
-
-  return { favorites, toggle, isFav }
-}
-
-export function FavoriteButton({ type, id }: { type: FavoriteItem['type']; id: string }) {
-  const { toggle, isFav } = useFavorites()
-  const active = isFav(type, id)
-  return (
-    <button
-      className="btn btn-ghost btn-icon"
-      onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggle(type, id) }}
-      title={active ? 'Remove from favorites' : 'Add to favorites'}
-      style={{ color: active ? '#f59e0b' : 'var(--text-subtle)' }}
-      aria-label={active ? 'Remove favorite' : 'Add favorite'}
-    >
-      <Star size={16} fill={active ? '#f59e0b' : 'none'} />
-    </button>
-  )
 }
 
 export default function MyStudyPage() {
@@ -68,7 +28,6 @@ export default function MyStudyPage() {
   const favResources = favorites.filter(f => f.type === 'resource').map(f => resources.find(r => r.id === f.id)).filter(Boolean)
 
   const recentPapers = recent.slice(0, 5).map(r => papers.find(p => p.id === r.id)).filter(Boolean)
-  const recentSubjects = recent.filter(r => r.type === 'subject').slice(0, 3).map(r => subjects.find(s => s.id === r.id)).filter(Boolean)
 
   const clearRecent = () => {
     localStorage.removeItem(RECENT_KEY)

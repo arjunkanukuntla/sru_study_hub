@@ -129,23 +129,6 @@ export default function UploadPage() {
     })
   }
 
-  const handleMerge = async () => {
-    if (!allImages) return
-    setMerging(true)
-    setGlobalError('')
-    try {
-      const autoName = (subject || 'paper').replace(/\s+/g, '-').toLowerCase() + '.pdf'
-      const merged = await mergeImagesToPdf(fileEntries.map(e => e.file), autoName)
-      // Clean up old preview URLs
-      fileEntries.forEach(e => { if (e.previewUrl) URL.revokeObjectURL(e.previewUrl) })
-      setFileEntries([{ file: merged, status: 'pending' }])
-    } catch (err) {
-      setGlobalError('Failed to combine images. Please try again.')
-    } finally {
-      setMerging(false)
-    }
-  }
-
   const uploadSingleFile = async (entry: FileEntry, idx: number): Promise<'done' | 'duplicate' | 'error'> => {
     const setStatus = (status: FileStatus, detail?: string) => {
       setFileEntries(prev => prev.map((e, i) => i === idx ? { ...e, status, detail } : e))
@@ -277,7 +260,7 @@ export default function UploadPage() {
         fileEntries.forEach(e => { if (e.previewUrl) URL.revokeObjectURL(e.previewUrl) })
         currentEntries = [{ file: merged, status: 'pending' }]
         setFileEntries(currentEntries)
-      } catch (err) {
+      } catch {
         setGlobalError('Failed to combine images into PDF. Please try again.')
         setUploading(false)
         setMerging(false)

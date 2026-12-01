@@ -10,14 +10,13 @@ interface RootLayoutProps {
 }
 
 export function RootLayout({ announcement }: RootLayoutProps) {
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
-  const [dismissedAnnouncement, setDismissedAnnouncement] = useState('')
   const location = useLocation()
+  const routeKey = location.pathname + location.search
+  const [openForRoute, setOpenForRoute] = useState<string | null>(null)
+  const [dismissedAnnouncement, setDismissedAnnouncement] = useState('')
 
-  // Always close mobile drawer on route change so page is never blocked
-  useEffect(() => {
-    setMobileSidebarOpen(false)
-  }, [location.pathname, location.search])
+  const mobileSidebarOpen = openForRoute === routeKey
+  const setMobileSidebarOpen = (open: boolean) => setOpenForRoute(open ? routeKey : null)
 
   // Lock body scroll & listen for Escape when mobile drawer is open
   useEffect(() => {
@@ -25,7 +24,7 @@ export function RootLayout({ announcement }: RootLayoutProps) {
     const prevOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMobileSidebarOpen(false)
+      if (e.key === 'Escape') setOpenForRoute(null)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => {
