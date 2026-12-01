@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
-  Shield, Trash2, Flag, Settings, LogOut, RefreshCw,
+  Trash2, Flag, Settings, LogOut, RefreshCw,
   CheckCircle, AlertTriangle, FileText, BookOpen, Bell,
   Eye, ExternalLink, X, BarChart3, HardDrive, Users,
   Search, RotateCcw, Calendar, ArrowUpRight, Pencil, Copy,
@@ -240,7 +240,11 @@ export default function AdminDashboard() {
         <div style={styles.topbarInner}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
             <div style={styles.brandIcon}>
-              <Shield size={18} color="#fff" />
+              <img
+                src="/logos/sru_logo_half.png"
+                alt="SRU"
+                style={{ width: '100%', height: '100%', objectFit: 'contain', filter: 'brightness(0) invert(1)' }}
+              />
             </div>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -1669,10 +1673,12 @@ const styles: Record<string, React.CSSProperties> = {
     gap: '0.75rem',
   },
   brandIcon: {
-    width: 34,
-    height: 34,
+    width: 44,
+    height: 32,
     borderRadius: 9,
-    background: 'linear-gradient(135deg, #6366f1, #7c3aed)',
+    padding: '4px 7px',
+    background: 'linear-gradient(135deg, #1d4ed8, #4f46e5)',
+    border: '1px solid rgba(255,255,255,0.16)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',

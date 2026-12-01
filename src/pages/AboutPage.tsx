@@ -13,8 +13,12 @@ export default function AboutPage() {
         textAlign: 'center',
         color: '#fff',
       }}>
-        <div style={{ width: 64, height: 64, borderRadius: 'var(--radius-xl)', background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem', fontSize: '2rem' }}>
-          <GraduationCap size={34} color="#fff" />
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1rem' }}>
+          <img
+            src="/logos/sru_logo_new.png"
+            alt="SR University"
+            style={{ height: 34, width: 'auto', objectFit: 'contain', filter: 'brightness(0) invert(1)' }}
+          />
         </div>
         <h1 style={{ fontSize: '1.875rem', color: '#fff', marginBottom: '0.625rem' }}>SRU Study Hub</h1>
         <p style={{ color: 'rgba(255,255,255,0.8)', maxWidth: 520, margin: '0 auto', lineHeight: 1.7 }}>

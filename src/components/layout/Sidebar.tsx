@@ -1,8 +1,7 @@
 import { Link, NavLink } from 'react-router-dom'
 import {
   Home, BookOpen, FileText, FlaskConical, Library,
-  Brain, Search, Upload, Star,
-  GraduationCap, X
+  Brain, Search, Upload, Star, GraduationCap, X
 } from 'lucide-react'
 
 const NAV_ITEMS = [
@@ -38,16 +37,19 @@ export function Sidebar({ onClose }: SidebarProps) {
       }}>
         <NavLink to="/" onClick={onClose} style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', textDecoration: 'none' }}>
           <div style={{
-            width: 36, height: 36,
-            background: 'linear-gradient(135deg, var(--color-primary-600), var(--color-primary-800))',
+            width: 44, height: 34,
+            background: '#fff',
+            border: '1px solid var(--border-base)',
             borderRadius: 'var(--radius-md)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
+            padding: '4px 6px',
             flexShrink: 0,
+            boxShadow: 'var(--shadow-xs)',
           }}>
-            <GraduationCap size={20} color="#fff" />
+            <img src="/logos/sru_logo_half.png" alt="SR University" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
           </div>
           <div>
-            <div style={{ fontSize: '0.9rem', fontWeight: 800, color: 'var(--color-primary-800)', lineHeight: 1.1 }}>SRU Study</div>
+            <div style={{ fontSize: '0.9rem', fontWeight: 800, color: 'var(--color-primary-800)', lineHeight: 1.1 }}>Study Hub</div>
             <div style={{ fontSize: '0.68rem', fontWeight: 500, color: 'var(--text-muted)', lineHeight: 1 }}>SR University</div>
           </div>
         </NavLink>

@@ -111,8 +111,15 @@ export default function HomePage() {
           pointerEvents: 'none',
         }} />
 
-        <div className="badge badge-amber" style={{ marginBottom: '0.75rem' }}>
-          <Star size={10} /> SR University Academic Resource Hub
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
+          <img
+            src="/logos/sru_logo_new.png"
+            alt="SR University"
+            style={{ height: 24, width: 'auto', objectFit: 'contain', filter: 'brightness(0) invert(1)', opacity: 0.95 }}
+          />
+          <div className="badge badge-amber">
+            <Star size={10} /> Academic Resource Hub
+          </div>
         </div>
 
         <h1 style={{

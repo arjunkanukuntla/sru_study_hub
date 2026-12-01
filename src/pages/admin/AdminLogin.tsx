@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Shield, Eye, EyeOff, Lock } from 'lucide-react'
+import { Eye, EyeOff, Lock } from 'lucide-react'
 import { adminLogin } from '@/lib/adminUtils'
 
 export default function AdminLogin() {
@@ -36,16 +36,22 @@ export default function AdminLogin() {
         {/* Logo */}
         <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
           <div style={{
-            width: 64, height: 64, borderRadius: '50%',
-            background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+            width: 84, height: 56, borderRadius: 16,
+            background: 'linear-gradient(135deg, #1d4ed8, #1e3a8a)',
+            border: '1px solid rgba(255,255,255,0.18)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
+            padding: '10px 14px',
             margin: '0 auto 1rem',
-            boxShadow: '0 0 40px rgba(99,102,241,0.4)',
+            boxShadow: '0 0 40px rgba(37,99,235,0.35)',
           }}>
-            <Shield size={30} color="white" />
+            <img
+              src="/logos/sru_logo_half.png"
+              alt="SR University"
+              style={{ width: '100%', height: '100%', objectFit: 'contain', filter: 'brightness(0) invert(1)' }}
+            />
           </div>
           <h1 style={{ color: '#fff', fontSize: '1.5rem', fontWeight: 800, margin: 0 }}>
-            Admin Panel
+            SRU Admin Panel
           </h1>
           <p style={{ color: '#94a3b8', fontSize: '0.875rem', marginTop: '0.25rem' }}>
             SRU Study Hub — Restricted Access

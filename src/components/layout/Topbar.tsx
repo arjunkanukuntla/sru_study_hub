@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Search, GraduationCap, Menu, Upload } from 'lucide-react'
+import { Search, Menu, Upload } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { debounce } from '@/lib/fileUtils'
 
@@ -55,14 +55,16 @@ export function Topbar({ onMenuClick }: TopbarProps) {
 
       <Link to="/" className="hide-desktop" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0, textDecoration: 'none' }}>
         <div style={{
-          width: 28, height: 28,
-          background: 'linear-gradient(135deg, var(--color-primary-600), var(--color-primary-800))',
+          width: 36, height: 28,
+          background: '#fff',
+          border: '1px solid var(--border-base)',
           borderRadius: 'var(--radius-sm)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
+          padding: '3px 5px',
         }}>
-          <GraduationCap size={15} color="#fff" />
+          <img src="/logos/sru_logo_half.png" alt="SRU" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
         </div>
-        <span className="hide-xs" style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--color-primary-800)' }}>SRU Study</span>
+        <span className="hide-xs" style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--color-primary-800)' }}>Study Hub</span>
       </Link>
 
       {/* Search bar */}
