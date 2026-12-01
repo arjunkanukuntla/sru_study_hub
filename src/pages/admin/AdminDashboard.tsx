@@ -12,7 +12,7 @@ import {
 import {
   isAdminLoggedIn, adminLogout, fetchAllPapersAdmin, fetchAllResourcesAdmin,
   fetchAllReports, deleteContent, updateReportStatus, fetchSiteSettings,
-  updateSiteSettings, fetchLocalAdminStatus, type Report,
+  updateSiteSettings, type Report,
 } from '@/lib/adminUtils'
 import { formatBytes } from '@/lib/fileUtils'
 
@@ -52,7 +52,6 @@ export default function AdminDashboard() {
   const [preview, setPreview] = useState<PreviewTarget | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<DeleteConfirmTarget | null>(null)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
-  const [hasServiceRole, setHasServiceRole] = useState<boolean>(true)
 
   const showToast = useCallback((msg: string, type: 'ok' | 'err' = 'ok') => {
     setToast({ msg, type })
@@ -64,14 +63,12 @@ export default function AdminDashboard() {
     r: any[],
     rep: Report[],
     s: { maintenance_mode: boolean; maintenance_message: string; announcement: string },
-    status: { configured: boolean; hasServiceRole: boolean },
     initial: boolean
   ) => {
     setPapers(p)
     setResources(r)
     setReports(rep)
     setSettings(s)
-    setHasServiceRole(status.hasServiceRole)
     setLastUpdated(new Date())
     if (initial && rep.some(item => item.status === 'open')) {
       setTab('reports')
@@ -82,14 +79,13 @@ export default function AdminDashboard() {
 
   const loadAll = useCallback(async () => {
     setRefreshing(true)
-    const [p, r, rep, s, status] = await Promise.all([
+    const [p, r, rep, s] = await Promise.all([
       fetchAllPapersAdmin(),
       fetchAllResourcesAdmin(),
       fetchAllReports(),
       fetchSiteSettings(),
-      fetchLocalAdminStatus(),
     ])
-    applyLoadedData(p, r, rep, s, status, false)
+    applyLoadedData(p, r, rep, s, false)
   }, [applyLoadedData])
 
   useEffect(() => {
@@ -103,9 +99,8 @@ export default function AdminDashboard() {
       fetchAllResourcesAdmin(),
       fetchAllReports(),
       fetchSiteSettings(),
-      fetchLocalAdminStatus(),
-    ]).then(([p, r, rep, s, status]) => {
-      if (!cancelled) applyLoadedData(p, r, rep, s, status, true)
+    ]).then(([p, r, rep, s]) => {
+      if (!cancelled) applyLoadedData(p, r, rep, s, true)
     })
     return () => { cancelled = true }
   }, [applyLoadedData, navigate])
@@ -229,22 +224,6 @@ export default function AdminDashboard() {
       </header>
 
       <main style={styles.main}>
-        {!hasServiceRole && (
-          <div style={{
-            marginBottom: '1rem',
-            padding: '0.75rem 1rem',
-            borderRadius: 10,
-            background: 'rgba(99,102,241,0.1)',
-            border: '1px solid rgba(99,102,241,0.3)',
-            color: '#c7d2fe',
-            fontSize: '0.8rem',
-            lineHeight: 1.5,
-          }}>
-            <strong>Security Tip:</strong> Add <code>SUPABASE_SERVICE_ROLE_KEY</code> to your local <code>.env</code> and run{' '}
-            <code>supabase/migrations/07_lockdown_admin_rls.sql</code> in Supabase SQL Editor to disable public anon deletes on your database.
-          </div>
-        )}
-
         {/* KPI Strip */}
         <section style={styles.kpiGrid}>
           <KpiCard
