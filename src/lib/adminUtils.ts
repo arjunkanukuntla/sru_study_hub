@@ -5,7 +5,7 @@
 import { supabase } from './supabase'
 
 const ADMIN_KEY = 'sru_admin_token'
-const ADMIN_PASSWORD = import.meta.env.VITE_ADMIN_PASSWORD || 'admin2024sru'
+const ADMIN_PASS_SESSION_KEY = 'sru_admin_session_secret'
 
 export function isLocalEnvironment(): boolean {
   if (typeof window === 'undefined') return false
@@ -20,23 +20,52 @@ export function isLocalEnvironment(): boolean {
   )
 }
 
+function getSessionSecret(): string {
+  return sessionStorage.getItem(ADMIN_PASS_SESSION_KEY) || ''
+}
+
 // ─── Auth ──────────────────────────────────────────────────────────────────
 
-export function adminLogin(password: string): boolean {
-  if (password === ADMIN_PASSWORD) {
-    localStorage.setItem(ADMIN_KEY, btoa(password + Date.now()))
-    return true
+export async function adminLogin(password: string): Promise<{ ok: boolean; error?: string }> {
+  if (!isLocalEnvironment()) {
+    return { ok: false, error: 'Admin access is restricted to local environments.' }
   }
-  return false
+  try {
+    const res = await fetch('/__local-admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+    })
+    const json = await res.json()
+    if (res.ok && json.ok) {
+      sessionStorage.setItem(ADMIN_KEY, '1')
+      sessionStorage.setItem(ADMIN_PASS_SESSION_KEY, password)
+      return { ok: true }
+    }
+    return { ok: false, error: json.error || 'Incorrect password. Access denied.' }
+  } catch {
+    return { ok: false, error: 'Could not reach local admin server.' }
+  }
 }
 
 export function adminLogout(): void {
   localStorage.removeItem(ADMIN_KEY)
+  sessionStorage.removeItem(ADMIN_KEY)
+  sessionStorage.removeItem(ADMIN_PASS_SESSION_KEY)
 }
 
 export function isAdminLoggedIn(): boolean {
-  const token = localStorage.getItem(ADMIN_KEY)
-  return !!token && isLocalEnvironment()
+  return Boolean(sessionStorage.getItem(ADMIN_KEY) && getSessionSecret() && isLocalEnvironment())
+}
+
+export async function fetchLocalAdminStatus(): Promise<{ configured: boolean; hasServiceRole: boolean }> {
+  try {
+    const res = await fetch('/__local-admin/status')
+    if (!res.ok) return { configured: false, hasServiceRole: false }
+    return await res.json()
+  } catch {
+    return { configured: false, hasServiceRole: false }
+  }
 }
 
 // ─── Reports ───────────────────────────────────────────────────────────────
@@ -97,21 +126,66 @@ export async function submitReport(opts: {
     return { ok: false, error: error.message }
   }
 
-  // Increment report_count on the paper/resource
-  const table = itemType === 'paper' ? 'papers' : 'resources'
+  // Increment report_count on the paper/resource (SECURITY DEFINER RPC first, fallback to direct update)
   try {
-    const { data } = await supabase.from(table).select('report_count').eq('id', targetVal).single()
-    if (data) {
-      await supabase.from(table).update({ report_count: (data.report_count || 0) + 1 }).eq('id', targetVal)
-    }
+    const { error: rpcErr } = await supabase.rpc('increment_item_reports', {
+      p_item_type: itemType,
+      p_item_id: targetVal,
+    })
+    if (rpcErr) throw rpcErr
   } catch {
-    // ignore if report_count update fails
+    const table = itemType === 'paper' ? 'papers' : 'resources'
+    try {
+      const { data } = await supabase.from(table).select('report_count').eq('id', targetVal).single()
+      if (data) {
+        await supabase.from(table).update({ report_count: (data.report_count || 0) + 1 }).eq('id', targetVal)
+      }
+    } catch {
+      // ignore if report_count update fails
+    }
   }
 
   return { ok: true }
 }
 
+function mapReportRow(row: any): Report {
+  const rawReason: string = row.reason || 'Reported'
+  const sepIdx = rawReason.indexOf(' — ')
+  const parsedReason = sepIdx !== -1 ? rawReason.slice(0, sepIdx) : rawReason
+  const parsedMessage = row.message || (sepIdx !== -1 ? rawReason.slice(sepIdx + 3) : undefined)
+  const itemType = row.item_type || (row.paper_id ? 'paper' : row.resource_id ? 'resource' : 'paper')
+  const itemId = row.item_id || row.paper_id || row.resource_id
+
+  return {
+    id: row.id,
+    item_type: itemType,
+    item_id: itemId,
+    paper_id: row.paper_id || (itemType === 'paper' ? itemId : undefined),
+    resource_id: row.resource_id || (itemType === 'resource' ? itemId : undefined),
+    reason: parsedReason,
+    message: parsedMessage,
+    anon_id: row.anon_id,
+    reported_at: row.reported_at || row.created_at || new Date().toISOString(),
+    status: row.status || (row.resolved ? 'resolved' : 'open'),
+    resolved: Boolean(row.resolved),
+  }
+}
+
 export async function fetchAllReports(): Promise<Report[]> {
+  if (isLocalEnvironment()) {
+    try {
+      const res = await fetch('/__local-admin/reports', {
+        headers: { 'x-admin-password': getSessionSecret() },
+      })
+      const json = await res.json()
+      if (res.ok && json.ok && Array.isArray(json.data)) {
+        return json.data.map(mapReportRow)
+      }
+    } catch {
+      // fall through to anon client when service role isn't configured yet
+    }
+  }
+
   const { data, error } = await supabase
     .from('reports')
     .select('*')
@@ -121,37 +195,36 @@ export async function fetchAllReports(): Promise<Report[]> {
     return []
   }
 
-  return (data || []).map((row: any): Report => {
-    const rawReason: string = row.reason || 'Reported'
-    const sepIdx = rawReason.indexOf(' — ')
-    const parsedReason = sepIdx !== -1 ? rawReason.slice(0, sepIdx) : rawReason
-    const parsedMessage = row.message || (sepIdx !== -1 ? rawReason.slice(sepIdx + 3) : undefined)
-    const itemType = row.item_type || (row.paper_id ? 'paper' : row.resource_id ? 'resource' : 'paper')
-    const itemId = row.item_id || row.paper_id || row.resource_id
-
-    return {
-      id: row.id,
-      item_type: itemType,
-      item_id: itemId,
-      paper_id: row.paper_id || (itemType === 'paper' ? itemId : undefined),
-      resource_id: row.resource_id || (itemType === 'resource' ? itemId : undefined),
-      reason: parsedReason,
-      message: parsedMessage,
-      anon_id: row.anon_id,
-      reported_at: row.reported_at || row.created_at || new Date().toISOString(),
-      status: row.status || (row.resolved ? 'resolved' : 'open'),
-      resolved: Boolean(row.resolved),
-    }
-  })
+  return (data || []).map(mapReportRow)
 }
 
 export async function updateReportStatus(
   reportId: string,
   status: 'open' | 'reviewed' | 'dismissed' | 'resolved'
 ): Promise<{ ok: boolean; error?: string }> {
+  const resolved = status !== 'open'
+  if (isLocalEnvironment()) {
+    try {
+      const res = await fetch('/__local-admin/update-report', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-password': getSessionSecret(),
+        },
+        body: JSON.stringify({ reportId, resolved }),
+      })
+      const json = await res.json()
+      if (!json.fallback) {
+        return res.ok && json.ok ? { ok: true } : { ok: false, error: json.error || 'Update failed' }
+      }
+    } catch {
+      // fall through
+    }
+  }
+
   const { error } = await supabase
     .from('reports')
-    .update({ resolved: status !== 'open' })
+    .update({ resolved })
     .eq('id', reportId)
   if (error) {
     console.error('updateReportStatus:', error.message)
@@ -187,32 +260,56 @@ export async function deleteContent(
   id: string,
   fileUrl?: string
 ): Promise<{ ok: boolean; error?: string }> {
-  // 1. Delete from DB
-  const { error: dbErr } = await supabase.from(table).delete().eq('id', id)
-  if (dbErr) return { ok: false, error: dbErr.message }
-
-  // 2. Try to delete from Storage (best effort)
-  if (fileUrl) {
+  let deletedViaLocalApi = false
+  if (isLocalEnvironment()) {
     try {
-      const bucket = table === 'papers' ? 'papers' : 'resources'
-      // Extract path from URL: everything after /storage/v1/object/public/<bucket>/
-      const marker = `/object/public/${bucket}/`
-      const idx = fileUrl.indexOf(marker)
-      if (idx !== -1) {
-        const path = decodeURIComponent(fileUrl.slice(idx + marker.length))
-        await supabase.storage.from(bucket).remove([path])
+      const res = await fetch('/__local-admin/delete-content', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-password': getSessionSecret(),
+        },
+        body: JSON.stringify({ table, id, fileUrl }),
+      })
+      const json = await res.json()
+      if (!json.fallback) {
+        if (!res.ok || !json.ok) {
+          return { ok: false, error: json.error || 'Delete failed' }
+        }
+        deletedViaLocalApi = true
       }
-    } catch (e) {
-      console.warn('Storage delete failed (DB delete succeeded):', e)
+    } catch {
+      // fall through
     }
   }
 
-  // 3. Also resolve all reports for this item
-  await supabase
-    .from('reports')
-    .update({ resolved: true })
-    .eq('item_type', table === 'papers' ? 'paper' : 'resource')
-    .eq('item_id', id)
+  if (!deletedViaLocalApi) {
+    // 1. Delete from DB
+    const { error: dbErr } = await supabase.from(table).delete().eq('id', id)
+    if (dbErr) return { ok: false, error: dbErr.message }
+
+    // 2. Try to delete from Storage (best effort)
+    if (fileUrl) {
+      try {
+        const bucket = table === 'papers' ? 'papers' : 'resources'
+        const marker = `/object/public/${bucket}/`
+        const idx = fileUrl.indexOf(marker)
+        if (idx !== -1) {
+          const path = decodeURIComponent(fileUrl.slice(idx + marker.length))
+          await supabase.storage.from(bucket).remove([path])
+        }
+      } catch (e) {
+        console.warn('Storage delete failed (DB delete succeeded):', e)
+      }
+    }
+
+    // 3. Also resolve all reports for this item
+    await supabase
+      .from('reports')
+      .update({ resolved: true })
+      .eq('item_type', table === 'papers' ? 'paper' : 'resource')
+      .eq('item_id', id)
+  }
 
   // 4. Immediately update Zustand store state
   const store = useAppStore.getState()
@@ -242,6 +339,23 @@ export async function fetchSiteSettings(): Promise<SiteSettings> {
 }
 
 export async function updateSiteSettings(patch: Partial<SiteSettings>): Promise<void> {
+  if (isLocalEnvironment()) {
+    try {
+      const res = await fetch('/__local-admin/update-settings', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-password': getSessionSecret(),
+        },
+        body: JSON.stringify(patch),
+      })
+      const json = await res.json()
+      if (!json.fallback && res.ok && json.ok) return
+    } catch {
+      // fall through
+    }
+  }
+
   const rows = []
   if (patch.maintenance_mode !== undefined)
     rows.push({ key: 'maintenance_mode', value: String(patch.maintenance_mode) })

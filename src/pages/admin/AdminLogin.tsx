@@ -14,11 +14,11 @@ export default function AdminLogin() {
     e.preventDefault()
     setLoading(true)
     setError('')
-    await new Promise(r => setTimeout(r, 400)) // simulate check
-    if (adminLogin(password)) {
+    const result = await adminLogin(password)
+    if (result.ok) {
       navigate('/admin/dashboard')
     } else {
-      setError('Incorrect password. Access denied.')
+      setError(result.error || 'Incorrect password. Access denied.')
     }
     setLoading(false)
   }
