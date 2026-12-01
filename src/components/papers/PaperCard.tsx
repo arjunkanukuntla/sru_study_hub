@@ -15,6 +15,7 @@ const EXAM_TYPE_COLORS: Record<string, { badge: string; bg: string; color: strin
   midterm:       { badge: 'badge-blue',    bg: 'var(--color-primary-50)', color: 'var(--color-primary-600)' },
   mid1:          { badge: 'badge-blue',    bg: 'var(--color-primary-50)', color: 'var(--color-primary-600)' },
   mid2:          { badge: 'badge-blue',    bg: 'var(--color-primary-50)', color: 'var(--color-primary-600)' },
+  re_mid:        { badge: 'badge-amber',   bg: 'var(--color-accent-50)',   color: 'var(--color-accent-600)' },
   endterm:       { badge: 'badge-red',     bg: '#fef2f2',                  color: '#dc2626' },
   lab_mid:       { badge: 'badge-neutral', bg: '#f5f3ff',                  color: '#7c3aed' },
   lab_end:       { badge: 'badge-neutral', bg: '#f5f3ff',                  color: '#7c3aed' },

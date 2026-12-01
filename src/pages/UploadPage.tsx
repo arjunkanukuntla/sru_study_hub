@@ -216,7 +216,7 @@ export default function UploadPage() {
           id: newId, subject_id: targetSubject.id, subject_name: targetSubject.name,
           branch_code: branchObj?.code || 'CSE',
           exam_type: (examType || 'midterm') as any,
-          exam_label: EXAM_TYPES[examType] || 'Mid Term',
+          exam_label: EXAM_TYPES[examType] || 'Mid',
           academic_year: academicYear,
           semester_number: parseInt(targetSubject.semester_id.replace('sem', '')) || 1,
           file_url: cdnUrl, uploaded_by: getAnonId(),
@@ -365,7 +365,14 @@ export default function UploadPage() {
           <div className="label" style={{ marginBottom: '0.75rem' }}>Material Type</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '0.5rem' }}>
             {MATERIAL_TYPES.map(mt => (
-              <button key={mt.value} type="button" onClick={() => setMaterialType(mt.value)} style={{
+              <button key={mt.value} type="button" onClick={() => {
+                setMaterialType(mt.value)
+                if (mt.value === 'lab_paper' && examType !== 'lab_mid' && examType !== 'lab_end') {
+                  setExamType('lab_mid')
+                } else if (mt.value === 'paper' && (examType === 'lab_mid' || examType === 'lab_end')) {
+                  setExamType('midterm')
+                }
+              }} style={{
                 padding: '0.75rem', borderRadius: 'var(--radius-md)',
                 border: `2px solid ${materialType === mt.value ? 'var(--color-primary-500)' : 'var(--border-base)'}`,
                 background: materialType === mt.value ? 'var(--color-primary-50)' : 'transparent',

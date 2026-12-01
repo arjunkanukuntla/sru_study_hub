@@ -37,10 +37,11 @@ function deterministicUuid(str: string): string {
 function mapExamType(type: string): string {
   if (type === 'midterm' || type === 'mid1') return 'mid1'
   if (type === 'mid2') return 'mid2'
+  if (type === 're_mid' || type === 'remid') return 're_mid'
   if (type === 'endterm' || type === 'end_term') return 'endterm'
   if (type === 'lab_mid') return 'lab_mid'
   if (type === 'lab_end') return 'lab_end'
-  if (type === 'supplementary') return 'supplementary'
+  if (type === 'supplementary' || type === 'supply') return 'supplementary'
   return 'mid1'
 }
 

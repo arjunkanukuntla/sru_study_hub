@@ -45,7 +45,7 @@ export type Paper = {
   subject_id: string
   subject_name: string
   branch_code: string
-  exam_type: 'midterm' | 'mid1' | 'mid2' | 'endterm' | 'lab_mid' | 'lab_end' | 'supplementary' | string
+  exam_type: 'midterm' | 'mid1' | 'mid2' | 're_mid' | 'endterm' | 'supplementary' | 'lab_mid' | 'lab_end' | string
   exam_label: string
   academic_year: string
   semester_number: number
@@ -166,11 +166,12 @@ export const INITIAL_VIVA_QUESTIONS: VivaQuestion[] = []
 export const UNIT_DISTRIBUTION: Array<{ unit: string; label: string; percentage: number; color: string }> = []
 
 export const EXAM_TYPES: Record<string, string> = {
-  midterm:       'Mid Term',
+  midterm:       'Mid',
+  re_mid:        'Re-Mid',
   endterm:       'End Term',
+  supplementary: 'Supply',
   lab_mid:       'Lab Mid',
   lab_end:       'Lab End',
-  supplementary: 'Supplementary',
 }
 
 export const RESOURCE_TYPES: Record<string, string> = {

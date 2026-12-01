@@ -7,11 +7,12 @@ import { useAppStore } from '@/lib/store'
 
 const EXAM_TYPE_OPTIONS = [
   { value: '', label: 'All Types' },
-  { value: 'midterm', label: 'Mid Term' },
+  { value: 'midterm', label: 'Mid' },
+  { value: 're_mid', label: 'Re-Mid' },
   { value: 'endterm', label: 'End Term' },
+  { value: 'supplementary', label: 'Supply' },
   { value: 'lab_mid', label: 'Lab Mid' },
   { value: 'lab_end', label: 'Lab End' },
-  { value: 'supplementary', label: 'Supplementary' },
 ]
 
 export default function PapersPage() {
